@@ -67,6 +67,12 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         self.parent = parent
         settings = parent.settings
 
+        # ``parent.settings`` outlives this dialog, so any signal handler we
+        # connect to it must be disconnected on close.  Otherwise the
+        # connection keeps this dialog (and its whole widget tree) alive.
+        self._settings = settings
+        self._settings_handlers = []
+
         # ── Combo row models (labels only — values live in GSettings) ──
         self.player_row.set_model(Gtk.StringList.new(["MPV", "VLC", _("Custom")]))
         self.quality_row.set_model(
@@ -141,14 +147,34 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         self.auto_refresh_interval_row.set_selected(idx)
 
         # ── Conditional visibility (custom-path / custom-quality / interval) ──
-        settings.connect("changed::player-type", self._sync_visibility)
-        settings.connect("changed::stream-quality", self._sync_visibility)
-        settings.connect("changed::auto-refresh", self._sync_visibility)
+        for key in ("player-type", "stream-quality", "auto-refresh"):
+            self._settings_handlers.append(
+                settings.connect(f"changed::{key}", self._sync_visibility)
+            )
         self._sync_visibility(settings, None)
 
         # ── Export / Import (non-settings functionality) ──
         self.export_button.connect("clicked", self._on_export_clicked)
         self.import_button.connect("clicked", self._on_import_clicked)
+
+    # ── Teardown ─────────────────────────────────────────────
+
+    def cleanup(self):
+        """Disconnect the GSettings handlers installed in ``__init__``.
+
+        Called by the window just before it drops its reference.  The
+        ``parent.settings`` object outlives this dialog, so without this
+        its signal connections would keep the dialog (and its whole
+        widget tree) alive for the lifetime of the application.
+        Idempotent.
+        """
+        if self._settings is None:
+            return
+        for handler_id in self._settings_handlers:
+            if self._settings.handler_is_connected(handler_id):
+                self._settings.disconnect(handler_id)
+        self._settings_handlers.clear()
+        self._settings = None
 
     # ── Visibility helpers ───────────────────────────────────
 

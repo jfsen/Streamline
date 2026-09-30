@@ -529,6 +529,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self._preferences.present(self)
 
     def _on_preferences_closed(self, dialog):
+        dialog.cleanup()
         self._preferences = None
         self._initialize_from_config()
         self._auto_refresher.start()
