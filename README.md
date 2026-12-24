@@ -66,6 +66,14 @@ flatpak override --user \
   org.jfsen.Streamline
 ```
 
+For a one-command local rebuild, use the helper script (requires
+`flatpak-builder`). It builds `org.jfsen.Streamline.flatpak` in the project
+root and picks up the local, gitignored `src/credentials.py`:
+
+```bash
+./build-flatpak.sh
+```
+
 ### Build from source
 
 #### Dependencies

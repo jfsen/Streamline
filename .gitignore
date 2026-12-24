@@ -6,3 +6,6 @@ src/chat/native/__pycache__/
 src/chat/webkit/__pycache__/
 pyrightconfig.json
 src/credentials.py
+build-flatpak/
+build-flatpak-repo/
+*.flatpak
