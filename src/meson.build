@@ -31,16 +31,27 @@ configure_file(
 streamline_sources = [
     '__init__.py',
     'api.py',
+    'app.py',
     'auto_refresh.py',
+    'cache.py',
     'cli.py',
     'config.py',
     'dialogs.py',
+    'discover_page.py',
+    'formatting.py',
     'main.py',
+    'paths.py',
     'player.py',
     'preferences.py',
     'streamer_list.py',
+    'streamer_menu.py',
+    'streamers.py',
+    'tasks.py',
     'theme.py',
+    'thumbnails.py',
+    'twitch_cache.py',
     'vod_page.py',
+    'widgets.py',
     'window.py',
 ]
 
@@ -52,4 +63,8 @@ endif
 
 install_data(streamline_sources, install_dir: moduledir)
 
-install_subdir('chat', install_dir: moduledir)
+install_subdir(
+    'chat',
+    install_dir: moduledir,
+    exclude_directories: ['__pycache__'],
+)

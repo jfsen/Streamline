@@ -47,6 +47,7 @@ if [[ -f "$CREDENTIALS_FILE" ]] \
     && grep -qE '^TWITCH_CLIENT_ID = "[^"]+"' "$CREDENTIALS_FILE" \
     && grep -qE '^TWITCH_CLIENT_SECRET = "[^"]+"' "$CREDENTIALS_FILE"; then
     CREDENTIALS_STATUS="bundled"
+    echo "note: bundling src/credentials.py; anyone with this Flatpak can extract the client secret." >&2
 else
     CREDENTIALS_STATUS="MISSING or empty"
     echo "warning: API credentials are not bundled; the app will have no Twitch API access." >&2

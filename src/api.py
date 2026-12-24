@@ -1,5 +1,4 @@
 # api.py
-# api.py
 #
 # Copyright 2025 jfsen
 #
@@ -18,60 +17,74 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Twitch Helix API client with OAuth and disk-persisted caching."""
+"""Twitch Helix API client.
 
-import gettext
-import json
+Owns the OAuth token lifecycle and user/stream/VOD HTTP calls.  Disk
+caching lives in ``twitch_cache.py``; all cache writes are atomic via
+``cache.py``.  Network fetches are serialized so overlapping refreshes
+share cache state instead of racing.
+"""
+
+from __future__ import annotations
+
 import logging
-import re
 import threading
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from time import time
+from time import monotonic
 
 import requests
 from gi.repository import GLib
 
+from . import paths
+from .cache import write_bytes_atomic
 from .config import (
-    STREAMS_CACHE_COOLDOWN,
+    DISCOVER_PAGE_SIZE,
+    DISCOVER_STREAMS_TTL,
+    DISCOVER_TOP_GAMES_TTL,
     TWITCH_STREAMS_TIMEOUT,
     TWITCH_TOKEN_TIMEOUT,
     TWITCH_USERS_TIMEOUT,
     TWITCH_VODS_TIMEOUT,
     VOD_FETCH_LIMIT,
 )
+from .twitch_cache import StreamsCache, TokenCache, UserCache
 
 # ── Twitch API endpoints ───────────────────────────────────
 
 TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 TWITCH_API_BASE = "https://api.twitch.tv/helix"
 
-_ = gettext.gettext
-
 logger = logging.getLogger(__name__)
 
 
 class TwitchAPI:
-    """Twitch Helix API client with disk-persisted caching.
-
-    Handles OAuth token lifecycle, user/stream/VOD lookups, and
-    lazy disk caches for avatars, streams, and user metadata.
-    """
-
-    # Single cache directory, computed once per process
-    _CACHE_DIR = Path(GLib.get_user_cache_dir()) / "Streamline"
+    """Twitch Helix API client backed by disk-persisted caches."""
 
     def __init__(self, client_id, client_secret):
         self.client_id = client_id
         self.client_secret = client_secret
         self.access_token = None
         self.token_expires_at = None
-        logger.debug("Initializing API (client_id: %s...)", client_id[:5])
+        logger.debug("Initializing API (client_id: %s...)", (client_id or "")[:5])
 
-        # Lazy-loaded caches — nothing read from disk yet
-        self._user_cache = {}
-        self._user_cache_loaded = False
+        # Token state is protected by _token_lock; network fetches are
+        # serialized by _fetch_lock so cache updates never race.
+        self._token_lock = threading.RLock()
+        self._fetch_lock = threading.RLock()
+
         self._token_loaded = False
+        self._token_cache = TokenCache()
+        self._users = UserCache()
+        self._streams = StreamsCache()
+
+        # Short-lived Discover caches so reopening pages does not re-hit
+        # the Helix API.  Explicit refreshes pass force=True.
+        self._top_games_cache: tuple[float, int, list[dict]] | None = None
+        self._game_streams_cache: dict[
+            tuple[str, int], tuple[float, list[dict], str | None]
+        ] = {}
+
+    # ── Token lifecycle ──────────────────────────────────────
 
     def _get_access_token(self):
         url = TWITCH_TOKEN_URL
@@ -85,13 +98,13 @@ class TwitchAPI:
             response = requests.post(url, params=params, timeout=TWITCH_TOKEN_TIMEOUT)
             response.raise_for_status()
             data = response.json()
-            self.access_token = data["access_token"]
-            # Use the expiration from the API (typically ~60 days)
-            expires_in = data.get("expires_in", 3600)
-            self.token_expires_at = datetime.now(timezone.utc) + timedelta(
-                seconds=expires_in
-            )
-            self._save_token_cache()
+            with self._token_lock:
+                self.access_token = data["access_token"]
+                expires_in = data.get("expires_in", 3600)
+                self.token_expires_at = datetime.now(timezone.utc) + timedelta(
+                    seconds=expires_in
+                )
+                self._save_token_cache()
             logger.info("Access token obtained successfully")
             return self.access_token
         except requests.exceptions.RequestException as e:
@@ -100,30 +113,28 @@ class TwitchAPI:
 
     def _ensure_access_token(self):
         """Ensure we have a valid access token before making API calls."""
-        self._load_token_cache()
-        if (
-            self.access_token is None
-            or self.token_expires_at is None
-            or datetime.now(timezone.utc) >= self.token_expires_at
-        ):
-            self._get_access_token()
+        with self._token_lock:
+            self._load_token_cache()
+            if (
+                self.access_token is None
+                or self.token_expires_at is None
+                or datetime.now(timezone.utc) >= self.token_expires_at
+            ):
+                self._get_access_token()
 
     def _invalidate_token(self):
         """Invalidate the cached token so the next request fetches a fresh one."""
-        self.access_token = None
-        self.token_expires_at = None
-        self._token_loaded = False
-        try:
-            self._get_token_cache_path().unlink(missing_ok=True)
+        with self._token_lock:
+            self.access_token = None
+            self.token_expires_at = None
+            self._token_loaded = False
+            self._token_cache.clear()
             logger.debug("Invalidated cached token")
-        except OSError:
-            pass
 
     def _request_with_auth(self, method, url, **kwargs):
-        """Make an authenticated request, retrying once if the token has been
-        invalidated server-side (401)."""
+        """Make an authenticated request, retrying once on a 401 response."""
         self._ensure_access_token()
-        headers = kwargs.pop("headers", {})
+        headers = dict(kwargs.pop("headers", {}) or {})
         headers["Client-ID"] = self.client_id
         headers["Authorization"] = f"Bearer {self.access_token}"
 
@@ -144,385 +155,416 @@ class TwitchAPI:
                     headers["Authorization"] = f"Bearer {self.access_token}"
                     continue
                 raise
-            except requests.exceptions.RequestException:
-                raise
-
-    @property
-    def user_cache(self):
-        """Lazy-loaded combined cache of user IDs and names."""
-        if not self._user_cache_loaded:
-            self._user_cache = self._load_user_cache()
-            self._user_cache_loaded = True
-        return self._user_cache
-
-    def _ensure_cache_dir(self):
-        """Create the cache directory once (only when actually writing)."""
-        self._CACHE_DIR.mkdir(parents=True, exist_ok=True)
-
-    def _get_token_cache_path(self):
-        """Get path to token cache file."""
-        return self._CACHE_DIR / "token.json"
 
     def _load_token_cache(self):
-        """Load access token from cache if available and not expired."""
         if self._token_loaded:
             return
         self._token_loaded = True
-        try:
-            with open(self._get_token_cache_path()) as f:
-                cache_data = json.load(f)
-                expires_at = datetime.fromisoformat(cache_data["expires_at"])
-                if datetime.now(timezone.utc) < expires_at:
-                    self.access_token = cache_data["access_token"]
-                    self.token_expires_at = expires_at
-                    logger.debug("Loaded valid token from cache")
-        except FileNotFoundError:
-            pass  # No cache yet — first run.
-        except (json.JSONDecodeError, KeyError) as e:
-            logger.debug("Corrupt token cache: %s", e)
-        except OSError as e:
-            logger.debug("Failed to read token cache: %s", e)
+        loaded = self._token_cache.load()
+        if loaded is not None:
+            self.access_token, self.token_expires_at = loaded
 
     def _save_token_cache(self):
-        """Save access token to cache with expiration (atomic write)."""
-        try:
-            self._ensure_cache_dir()
-            cache_data = {
-                "access_token": self.access_token,
-                "expires_at": self.token_expires_at.isoformat(),
-            }
-            tmp_path = self._get_token_cache_path().with_suffix(".tmp")
-            with open(tmp_path, "w") as f:
-                json.dump(cache_data, f, indent=4)
-            tmp_path.rename(self._get_token_cache_path())
-        except OSError:
-            logger.warning("Failed to save token cache")
+        with self._token_lock:
+            if self.access_token is None or self.token_expires_at is None:
+                return
+            if not self._token_cache.save(
+                self.access_token, self.token_expires_at
+            ):
+                logger.warning("Failed to save token cache")
 
-    def _get_user_cache_path(self):
-        """Get path to user cache file."""
-        return self._CACHE_DIR / "users.json"
+    # ── User cache access ────────────────────────────────────
 
-    def _load_user_cache(self):
-        """Load user data from cache file, migrating old format if needed."""
-        try:
-            with open(self._get_user_cache_path()) as f:
-                data = json.load(f)
-            # Migrate from old {"ids": {...}, "names": {...}} format
-            if "ids" in data and "names" in data:
-                logger.info("Migrating old user cache format")
-                migrated = {}
-                for login in data["ids"]:
-                    migrated[login] = {
-                        "id": data["ids"][login],
-                        "name": data["names"].get(login, login),
-                    }
-                return migrated
-            return data
-        except FileNotFoundError:
-            pass  # No cache yet.
-        except (json.JSONDecodeError, KeyError) as e:
-            logger.debug("Corrupt user cache: %s", e)
-        except OSError as e:
-            logger.debug("Failed to read user cache: %s", e)
-        return {}
+    @property
+    def user_cache(self) -> dict[str, dict]:
+        """Snapshot of cached user IDs, names and avatar URLs."""
+        return self._users.cache
 
-    def _save_user_cache(self):
-        """Save user data to cache file."""
-        try:
-            self._ensure_cache_dir()
-            with open(self._get_user_cache_path(), "w") as f:
-                json.dump(self.user_cache, f, indent=4)
-        except OSError:
-            logger.warning("Failed to save user cache")
+    # ── Avatars ──────────────────────────────────────────────
 
-    def _get_avatars_dir(self):
-        """Get the directory for cached avatar images."""
-        return self._CACHE_DIR / "avatars"
-
-    def get_cached_avatar_path(self, login):
-        """Return local filesystem path to a cached avatar image, downloading
-        it from the CDN if necessary.  Returns None when the profile URL is
-        unknown or the download fails."""
-        url = self.user_cache.get(login, {}).get("profile_image_url", "")
-        if not url:
-            return None
-
-        avatars_dir = self._get_avatars_dir()
-        avatars_dir.mkdir(parents=True, exist_ok=True)
-        path = avatars_dir / f"{login}.jpg"
-
-        if path.exists():
-            return str(path)
-
+    @staticmethod
+    def _download_avatar(url: str, login: str) -> str | None:
+        path = paths.avatar_path(login)
         try:
             response = requests.get(url, timeout=10)
             response.raise_for_status()
-            path.write_bytes(response.content)
-            logger.debug("Cached avatar for %s", login)
-            return str(path)
+            if write_bytes_atomic(path, response.content):
+                logger.debug("Cached avatar for %s", login)
+                return str(path)
         except Exception:
             logger.warning("Failed to download avatar for %s", login)
-            return None
+        return None
 
     def download_avatars_background(self, logins, on_done):
-        """Download avatars in a background thread, calling on_done(login, path)
-        on the main thread via GLib.idle_add for each successful download."""
-        avatars_dir = self._get_avatars_dir()
-        avatars_dir.mkdir(parents=True, exist_ok=True)
+        """Download avatars in a background thread.
+
+        Calls ``on_done(login, path)`` on the main thread for each
+        successful download (or already-cached avatar).
+        """
+        cache = self.user_cache
+        entries = []
+        for login in logins:
+            url = cache.get(login, {}).get("profile_image_url", "")
+            if url:
+                entries.append((login, url))
 
         def _download():
-            for login in logins:
-                url = self.user_cache.get(login, {}).get("profile_image_url", "")
-                if not url:
-                    continue
-                path = avatars_dir / f"{login}.jpg"
+            for login, url in entries:
+                path = paths.avatar_path(login)
                 if path.exists():
                     GLib.idle_add(on_done, login, str(path))
                     continue
-                try:
-                    response = requests.get(url, timeout=10)
-                    response.raise_for_status()
-                    path.write_bytes(response.content)
-                    logger.debug("Cached avatar for %s", login)
-                    GLib.idle_add(on_done, login, str(path))
-                except Exception:
-                    logger.warning("Failed to download avatar for %s", login)
+                result = self._download_avatar(url, login)
+                if result is not None:
+                    GLib.idle_add(on_done, login, result)
 
-        threading.Thread(target=_download, daemon=True).start()
+        threading.Thread(target=_download, daemon=True, name="avatars").start()
 
-    def _get_streams_cache_path(self):
-        """Get path to streams cache file."""
-        return self._CACHE_DIR / "streams.json"
+    # ── Streams cache access ─────────────────────────────────
 
-    def _load_streams_cache(self):
-        """Load streams data from cache.
+    def get_cached_streams(self) -> tuple[dict | None, int]:
+        """Return ``(payload, cooldown_remaining)`` from the streams cache."""
+        return self._streams.get()
 
-        Always returns cached data if available, regardless of expiry.
-        Returns (data, cooldown_remaining) where cooldown_remaining is the
-        seconds until refresh is allowed (negative means refresh is allowed now).
-        """
-        try:
-            with open(self._get_streams_cache_path()) as f:
-                cache_data = json.load(f)
+    def invalidate_streams_cache(self) -> None:
+        """Delete the streams cache so the next refresh bypasses the cooldown."""
+        self._streams.invalidate()
 
-            cache_time = datetime.fromisoformat(cache_data["timestamp"])
-            now = datetime.now(timezone.utc)
-            seconds_until_refresh = (
-                STREAMS_CACHE_COOLDOWN - (now - cache_time).total_seconds()
-            )
+    def remember_live_stream(self, username: str, info: dict) -> None:
+        """Persist a known live stream status in the streams cache."""
+        self._streams.mark_online(username, info)
 
-            return cache_data["data"], int(seconds_until_refresh)
-        except FileNotFoundError:
-            pass  # No cache yet.
-        except (json.JSONDecodeError, KeyError) as e:
-            logger.debug("Corrupt streams cache: %s", e)
-        except OSError as e:
-            logger.debug("Failed to read streams cache: %s", e)
-        return None, 0
-
-    def _save_streams_cache(self, data):
-        """Save streams data to cache with timestamp."""
-        try:
-            self._ensure_cache_dir()
-            cache_data = {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "data": data,
-            }
-            with open(self._get_streams_cache_path(), "w") as f:
-                json.dump(cache_data, f, indent=4)
-        except OSError:
-            logger.warning("Failed to save streams cache")
-
-    def _invalidate_streams_cache(self):
-        """Delete streams cache so the next refresh is not blocked by cooldown."""
-        try:
-            self._get_streams_cache_path().unlink(missing_ok=True)
-        except OSError:
-            pass
-
-    def update_streams_cache(self, username, add=True):
-        """Update streams cache without modifying timestamp."""
-        action = "adding" if add else "removing"
-        logger.debug("Updating streams cache: %s %s", action, username)
-        try:
-            with open(self._get_streams_cache_path()) as f:
-                cache_data = json.load(f)
-
-            if "data" in cache_data:
-                offline = cache_data["data"].get("offline", [])
-                online = cache_data["data"].get("online", {})
-                if add:
-                    if username not in offline and username not in online:
-                        offline.append(username)
-                        offline.sort(key=str.lower)
-                else:
-                    cache_data["data"]["offline"] = [
-                        s for s in offline if s != username
-                    ]
-                    if username in online:
-                        del online[username]
-
-                with open(self._get_streams_cache_path(), "w") as f:
-                    json.dump(cache_data, f, indent=4)
-
-        except FileNotFoundError:
-            pass  # No cache yet — nothing to update.
-        except json.JSONDecodeError as e:
-            logger.debug("Corrupt streams cache, skipping update: %s", e)
-        except OSError as e:
-            logger.debug("Failed to update streams cache: %s", e)
+    # ── API calls ────────────────────────────────────────────
 
     def get_streams(self, usernames):
-        """Get stream information for multiple users."""
-        # Try to load from cache first
-        cached_data, seconds_until_refresh = self._load_streams_cache()
-        if cached_data is not None and seconds_until_refresh > 0:
-            logger.debug(
-                "Using cached stream data (refresh in %ss)", seconds_until_refresh
-            )
-            return (
-                list(cached_data["online"].keys()),
-                cached_data["offline"],
-                cached_data["online"],
-            )
+        """Get stream information for multiple users.
 
-        start_time = time()
-        logger.info("Fetching streams for %s users", len(usernames))
+        Returns ``(online_logins, offline_logins, streamer_info)``.
+        Raises ``requests.RequestException`` on network/API failure.
+        """
+        with self._fetch_lock:
+            usernames = list(usernames)
+            cached_data, seconds_until_refresh = self._streams.get()
+            if cached_data is not None and seconds_until_refresh > 0:
+                logger.debug(
+                    "Using cached stream data (refresh in %ss)",
+                    seconds_until_refresh,
+                )
+                return StreamsCache.filter_payload(cached_data, usernames)
 
-        # Populate profile picture URLs for all streamers before building rows
-        self.get_users(usernames)
+            start_time = monotonic()
+            logger.info("Fetching streams for %s users", len(usernames))
 
-        online_streamers = []
-        offline_streamers = []
-        streamer_info = {}
+            # Populate profile picture URLs before building rows.
+            self.get_users(usernames)
 
-        for i in range(0, len(usernames), 100):
-            batch = usernames[i : i + 100]
-            logger.debug("Processing batch %s (%s users)", i // 100 + 1, len(batch))
-            user_logins = "&user_login=".join(batch)
-            url = f"{TWITCH_API_BASE}/streams?user_login={user_logins}"
+            online_streamers: list[str] = []
+            offline_streamers: list[str] = []
+            streamer_info: dict[str, dict] = {}
+            online_set: set[str] = set()
 
             try:
-                response = self._request_with_auth(
-                    "GET", url, timeout=TWITCH_STREAMS_TIMEOUT
-                )
-                data = response.json()
-
-                for stream in data.get("data", []):
-                    user_login = stream["user_login"]
-                    online_streamers.append(user_login)
-                    # Update the user cache without wiping profile_image_url
-                    existing = self.user_cache.get(user_login, {})
-                    self.user_cache[user_login] = {
-                        **existing,
-                        "id": stream["user_id"],
-                        "name": stream["user_name"],
-                    }
-                    streamer_info[user_login] = {
-                        "game": stream["game_name"],
-                        "title": stream["title"],
-                        "viewers": stream["viewer_count"],
-                        "started_at": stream["started_at"],
-                        "thumbnail_url": stream.get("thumbnail_url", ""),
-                    }
-
-                offline_streamers_batch = [
-                    s for s in batch if s not in online_streamers
-                ]
-                offline_streamers.extend(offline_streamers_batch)
-
-                # Save both caches after updating
-                self._save_user_cache()
-
+                for i in range(0, len(usernames), 100):
+                    batch = usernames[i : i + 100]
+                    if not batch:
+                        continue
+                    response = self._request_with_auth(
+                        "GET",
+                        f"{TWITCH_API_BASE}/streams",
+                        params=[("user_login", login) for login in batch],
+                        timeout=TWITCH_STREAMS_TIMEOUT,
+                    )
+                    data = response.json()
+                    user_updates = {}
+                    for stream in data.get("data", []):
+                        login = stream["user_login"]
+                        online_streamers.append(login)
+                        online_set.add(login)
+                        user_updates[login] = {
+                            "id": stream["user_id"],
+                            "name": stream["user_name"],
+                        }
+                        streamer_info[login] = {
+                            "game": stream["game_name"],
+                            "title": stream["title"],
+                            "viewers": stream["viewer_count"],
+                            "started_at": stream["started_at"],
+                            "thumbnail_url": stream.get("thumbnail_url", ""),
+                        }
+                    if user_updates:
+                        self._users.merge(user_updates)
+                    offline_streamers.extend(
+                        login for login in batch if login not in online_set
+                    )
             except requests.exceptions.RequestException as e:
                 logger.error("API request failed: %s", str(e))
                 raise
 
-        elapsed = time() - start_time
-        logger.info(
-            "Completed in %.2fs - %s online, %s offline",
-            elapsed,
-            len(online_streamers),
-            len(offline_streamers),
-        )
+            logger.info(
+                "Completed in %.2fs - %s online, %s offline",
+                monotonic() - start_time,
+                len(online_streamers),
+                len(offline_streamers),
+            )
 
-        # Save to cache
-        cache_data = {
-            "online": streamer_info,
-            "offline": offline_streamers,
-        }
-        self._save_streams_cache(cache_data)
+            self._streams.save(
+                {
+                    "online": streamer_info,
+                    "offline": offline_streamers,
+                },
+                snapshot_usernames=usernames,
+            )
+            return online_streamers, offline_streamers, streamer_info
 
-        return online_streamers, offline_streamers, streamer_info
+    # ── Discovery ────────────────────────────────────────────
+
+    @staticmethod
+    def _cursor_from(data: dict) -> str | None:
+        pagination = data.get("pagination")
+        if not isinstance(pagination, dict):
+            return None
+        cursor = pagination.get("cursor")
+        return cursor or None
+
+    def search_channels(
+        self,
+        query: str,
+        limit: int = DISCOVER_PAGE_SIZE,
+        after: str | None = None,
+        live_only: bool = False,
+    ) -> tuple[list[dict], str | None]:
+        """Search Twitch channels; returns ``(channels, next_cursor)``.
+
+        Also merges the returned channel metadata (id, display name and
+        profile image) into the user cache so follow/avatar actions work
+        immediately from search results.
+        """
+        with self._fetch_lock:
+            params = [("query", query), ("first", limit)]
+            if live_only:
+                params.append(("live_only", "true"))
+            if after:
+                params.append(("after", after))
+            try:
+                response = self._request_with_auth(
+                    "GET",
+                    f"{TWITCH_API_BASE}/search/channels",
+                    params=params,
+                    timeout=TWITCH_USERS_TIMEOUT,
+                )
+                data = response.json()
+            except requests.exceptions.RequestException as e:
+                logger.error("Channel search failed: %s", str(e))
+                raise
+
+            channels = []
+            updates = {}
+            for channel in data.get("data", []):
+                login = channel.get("broadcaster_login")
+                if not login:
+                    continue
+                display_name = channel.get("display_name") or login
+                thumb = channel.get("thumbnail_url") or ""
+                channels.append(
+                    {
+                        "login": login,
+                        "name": display_name,
+                        "game": channel.get("game_name") or "",
+                        "title": channel.get("title") or "",
+                        "live": bool(channel.get("is_live")),
+                        "started_at": channel.get("started_at"),
+                        "thumbnail_url": thumb,
+                    }
+                )
+                info = {"id": channel.get("id", ""), "name": display_name}
+                if thumb:
+                    info["profile_image_url"] = thumb
+                updates[login] = info
+            if updates:
+                self._users.merge(updates)
+            return channels, self._cursor_from(data)
+
+    def get_top_games(
+        self, limit: int = DISCOVER_PAGE_SIZE, *, force: bool = False
+    ) -> list[dict]:
+        """Return the current top Twitch categories."""
+        with self._fetch_lock:
+            if not force and self._top_games_cache is not None:
+                cached_at, cached_limit, cached = self._top_games_cache
+                if (
+                    cached_limit >= limit
+                    and monotonic() - cached_at < DISCOVER_TOP_GAMES_TTL
+                ):
+                    return [dict(game) for game in cached[:limit]]
+            try:
+                response = self._request_with_auth(
+                    "GET",
+                    f"{TWITCH_API_BASE}/games/top",
+                    params={"first": limit},
+                    timeout=TWITCH_USERS_TIMEOUT,
+                )
+                data = response.json()
+            except requests.exceptions.RequestException as e:
+                logger.error("Failed to fetch top games: %s", str(e))
+                raise
+            games = []
+            for game in data.get("data", []):
+                game_id = game.get("id")
+                if not game_id:
+                    continue
+                games.append(
+                    {
+                        "id": game_id,
+                        "name": game.get("name") or game_id,
+                        "box_art_url": game.get("box_art_url") or "",
+                    }
+                )
+            self._top_games_cache = (monotonic(), limit, games)
+            return [dict(game) for game in games]
+
+    def get_streams_by_game(
+        self,
+        game_id: str,
+        limit: int = DISCOVER_PAGE_SIZE,
+        after: str | None = None,
+        *,
+        force: bool = False,
+    ) -> tuple[list[dict], str | None]:
+        """Fetch live streams for a category; returns ``(streams, cursor)``."""
+        with self._fetch_lock:
+            cache_key = (game_id, limit)
+            if after is None and not force:
+                cached = self._game_streams_cache.get(cache_key)
+                if cached is not None:
+                    cached_at, cached_streams, cached_cursor = cached
+                    if monotonic() - cached_at < DISCOVER_STREAMS_TTL:
+                        return (
+                            [dict(stream) for stream in cached_streams],
+                            cached_cursor,
+                        )
+            params = {"game_id": game_id, "first": limit}
+            if after:
+                params["after"] = after
+            try:
+                response = self._request_with_auth(
+                    "GET",
+                    f"{TWITCH_API_BASE}/streams",
+                    params=params,
+                    timeout=TWITCH_STREAMS_TIMEOUT,
+                )
+                data = response.json()
+            except requests.exceptions.RequestException as e:
+                logger.error("Failed to fetch streams for game %s: %s", game_id, e)
+                raise
+
+            streams = []
+            updates = {}
+            for stream in data.get("data", []):
+                login = stream.get("user_login")
+                if not login:
+                    continue
+                name = stream.get("user_name") or login
+                streams.append(
+                    {
+                        "login": login,
+                        "name": name,
+                        "game": stream.get("game_name") or "",
+                        "title": stream.get("title") or "",
+                        "viewers": stream.get("viewer_count", 0),
+                        "started_at": stream.get("started_at"),
+                        "thumbnail_url": stream.get("thumbnail_url") or "",
+                        "language": stream.get("language") or "",
+                        "live": True,
+                    }
+                )
+                updates[login] = {
+                    "id": stream.get("user_id", ""),
+                    "name": name,
+                }
+            if updates:
+                self._users.merge(updates)
+            cursor = self._cursor_from(data)
+            if after is None:
+                self._game_streams_cache[cache_key] = (
+                    monotonic(),
+                    [dict(stream) for stream in streams],
+                    cursor,
+                )
+            return streams, cursor
 
     def get_users(self, logins):
-        """Fetch user IDs, display names and profile picture URLs for given
-        logins.
+        """Fetch user IDs, display names and avatar URLs for *logins*.
 
-        Only makes API calls for logins not already cached. Invalid/nonexistent
-        usernames are silently skipped (the API simply omits them from the response).
+        Only requests logins not already cached.  Invalid/nonexistent
+        usernames are silently omitted by the API (they stay absent from
+        ``user_cache``).  Raises ``requests.RequestException`` on network
+        failure.
         """
-        uncached = [
-            login
-            for login in logins
-            if login not in self.user_cache
-            or "profile_image_url" not in self.user_cache.get(login, {})
-        ]
-        if not uncached:
-            return
+        with self._fetch_lock:
+            cache = self.user_cache
+            uncached = [
+                login
+                for login in logins
+                if "profile_image_url" not in cache.get(login, {})
+            ]
+            if not uncached:
+                return
 
-        for i in range(0, len(uncached), 100):
-            batch = uncached[i : i + 100]
-            url_params = "&login=".join(batch)
-            url = f"{TWITCH_API_BASE}/users?login={url_params}"
+            try:
+                for i in range(0, len(uncached), 100):
+                    batch = uncached[i : i + 100]
+                    response = self._request_with_auth(
+                        "GET",
+                        f"{TWITCH_API_BASE}/users",
+                        params=[("login", login) for login in batch],
+                        timeout=TWITCH_USERS_TIMEOUT,
+                    )
+                    users = response.json().get("data", [])
+                    updates = {
+                        user["login"]: {
+                            "id": user["id"],
+                            "name": user["display_name"],
+                            "profile_image_url": user.get("profile_image_url", ""),
+                        }
+                        for user in users
+                    }
+                    self._users.merge(updates)
+                    logger.debug(
+                        "Cached user info for %s/%s logins in batch",
+                        len(users),
+                        len(batch),
+                    )
+            except requests.exceptions.RequestException as e:
+                logger.error("Failed to fetch users batch: %s", str(e))
+                raise
+
+    def get_user_vods(self, username, limit=VOD_FETCH_LIMIT):
+        """Get recent public VODs for *username*."""
+        with self._fetch_lock:
+            start_time = monotonic()
+            logger.debug("Fetching VODs for %s", username)
+
+            self.get_users([username])
+            user_id = self.user_cache.get(username, {}).get("id")
+            if not user_id:
+                logger.warning("Unknown user: %s", username)
+                return []
 
             try:
                 response = self._request_with_auth(
-                    "GET", url, timeout=TWITCH_USERS_TIMEOUT
+                    "GET",
+                    f"{TWITCH_API_BASE}/videos",
+                    params={
+                        "user_id": user_id,
+                        "first": limit,
+                        "type": "archive",
+                    },
+                    timeout=TWITCH_VODS_TIMEOUT,
                 )
-                users = response.json()["data"]
-                for user in users:
-                    login = user["login"]
-                    self.user_cache[login] = {
-                        "id": user["id"],
-                        "name": user["display_name"],
-                        "profile_image_url": user.get("profile_image_url", ""),
-                    }
-                logger.debug(
-                    "Cached user info for %s/%s logins in batch",
-                    len(users),
-                    len(batch),
-                )
+                vods = response.json().get("data", [])
             except requests.exceptions.RequestException as e:
-                logger.error("Failed to fetch users batch: %s", str(e))
-
-        self._save_user_cache()
-
-    def get_user_vods(self, username, limit=VOD_FETCH_LIMIT):
-        """Get recent VODs for a user."""
-        start_time = time()
-        logger.debug("Fetching VODs for %s", username)
-
-        # Populate cache if needed
-        self.get_users([username])
-
-        # Try to get user ID from cache
-        user_id = self.user_cache.get(username, {}).get("id")
-        if not user_id:
-            logger.warning("Unknown user: %s", username)
-            return []
-
-        logger.debug("Using cached user ID for %s: %s", username, user_id)
-
-        # Now get VODs
-        vods_url = (
-            f"{TWITCH_API_BASE}/videos?user_id={user_id}&first={limit}&type=archive"
-        )
-        try:
-            response = self._request_with_auth(
-                "GET", vods_url, timeout=TWITCH_VODS_TIMEOUT
-            )
-            vods = response.json()["data"]
+                logger.error("Failed to fetch VODs: %s", str(e))
+                raise
 
             formatted_vods = []
             filtered = 0
@@ -548,69 +590,13 @@ class TwitchAPI:
                     filtered,
                     len(formatted_vods),
                     username,
-                    time() - start_time,
+                    monotonic() - start_time,
                 )
             else:
                 logger.info(
                     "Found %s VODs for %s in %.2fs",
                     len(formatted_vods),
                     username,
-                    time() - start_time,
+                    monotonic() - start_time,
                 )
             return formatted_vods
-
-        except requests.exceptions.RequestException as e:
-            logger.error("Failed to fetch VODs: %s", str(e))
-            raise
-
-    def format_date(self, date_str):
-        """Format ISO date string to a human-friendly relative time."""
-        date = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-        now = datetime.now(timezone.utc)
-        delta = now - date
-
-        if delta.total_seconds() < 0:
-            return date.strftime("%b %d")
-
-        minutes = int(delta.total_seconds() // 60)
-        if minutes < 1:
-            return _("Just now")
-        if minutes < 60:
-            return _("{}m ago").format(minutes)
-
-        hours = minutes // 60
-        if hours < 24:
-            return _("{}h ago").format(hours)
-
-        days = hours // 24
-        if days < 7:
-            return _("{}d ago").format(days)
-        if days < 30:
-            weeks = days // 7
-            return _("{}w ago").format(weeks)
-
-        return date.strftime("%b %d")
-
-    def format_duration(self, duration_str):
-        """Convert Twitch duration string (e.g. '1h23m45s') to '1h 23m'."""
-        h = re.search(r"(\d+)h", duration_str)
-        m = re.search(r"(\d+)m", duration_str)
-        parts = []
-        if h:
-            parts.append(_("{}h").format(h.group(1)))
-        if m:
-            parts.append(_("{}m").format(m.group(1)))
-        if not parts:
-            s = re.search(r"(\d+)s", duration_str)
-            if s:
-                parts.append(_("{}s").format(s.group(1)))
-        return " ".join(parts) if parts else duration_str
-
-    def calculate_uptime(self, start_time):
-        """Calculate stream uptime."""
-        start_time = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
-        now = datetime.now(timezone.utc)
-        uptime = now - start_time
-        hours, remainder = divmod(uptime.total_seconds(), 3600)
-        minutes, _secs = divmod(remainder, 60)
-        return _("{}h {}m").format(int(hours), int(minutes))

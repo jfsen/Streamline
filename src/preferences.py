@@ -23,9 +23,22 @@ import logging
 from gi.repository import Adw, Gio, Gtk
 
 from .config import AUTO_REFRESH_KEYS, PLAYER_KEYS, QUALITY_KEYS, THEME_KEYS
+from .streamers import parse_usernames
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
+
+
+def _theme_label(key: str) -> str:
+    labels = {
+        "system": _("System"),
+        "light": _("Light"),
+        "dark": _("Dark"),
+        "anthracite": _("Anthracite"),
+        "justin": _("Justin"),
+        "oxide": _("Oxide"),
+    }
+    return labels.get(key, key.capitalize())
 
 
 @Gtk.Template(resource_path="/org/jfsen/Streamline/preferences.ui")
@@ -67,16 +80,26 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         self.parent = parent
         settings = parent.settings
 
-        # ``parent.settings`` outlives this dialog, so any signal handler we
-        # connect to it must be disconnected on close.  Otherwise the
-        # connection keeps this dialog (and its whole widget tree) alive.
+        # ``parent.settings`` outlives this dialog, so signal handlers and
+        # bindings installed on it must be undone on close.
         self._settings = settings
         self._settings_handlers = []
+        self._bindings = []
 
-        # ── Combo row models (labels only — values live in GSettings) ──
-        self.player_row.set_model(Gtk.StringList.new(["MPV", "VLC", _("Custom")]))
+        # ── Combo row models built from config keys ──────────
+        self.player_row.set_model(
+            Gtk.StringList.new(["MPV", "VLC", _("Custom")])
+        )
         self.quality_row.set_model(
             Gtk.StringList.new([_("High"), _("Medium"), _("Low"), _("Custom")])
+        )
+        self.theme_row.set_model(
+            Gtk.StringList.new([_theme_label(k) for k in THEME_KEYS])
+        )
+        self.auto_refresh_interval_row.set_model(
+            Gtk.StringList.new(
+                [_("{} minutes").format(k // 60) for k in AUTO_REFRESH_KEYS]
+            )
         )
 
         # ── Combo rows — widget ↔ GSettings (manual two-way sync) ──
@@ -85,7 +108,6 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             ("stream-quality", self.quality_row, QUALITY_KEYS),
             ("theme", self.theme_row, THEME_KEYS),
         ):
-            # Widget → GSettings
             row.connect(
                 "notify::selected",
                 self._on_combo_changed,
@@ -93,7 +115,6 @@ class StreamlinePreferences(Adw.PreferencesDialog):
                 key,
                 keys,
             )
-            # GSettings → widget (initial)
             try:
                 row.set_selected(keys.index(settings.get_string(key)))
             except ValueError:
@@ -105,6 +126,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             ("custom-quality", self.custom_quality_row),
         ):
             settings.bind(key, row, "text", Gio.SettingsBindFlags.DEFAULT)
+            self._bindings.append((row, "text"))
 
         # ── Switch bindings (boolean ↔ boolean, direct match) ──
         for key, row in (
@@ -125,69 +147,67 @@ class StreamlinePreferences(Adw.PreferencesDialog):
                 "chat-highlight-broadcaster",
                 self.chat_highlight_broadcaster_switch,
             ),
+            ("auto-refresh", self.auto_refresh_switch),
         ):
             settings.bind(key, row, "active", Gio.SettingsBindFlags.DEFAULT)
+            self._bindings.append((row, "active"))
 
-        # ── Auto-refresh: switch binding + interval combo (int ↔ index) ──
-        settings.bind(
-            "auto-refresh",
-            self.auto_refresh_switch,
-            "active",
-            Gio.SettingsBindFlags.DEFAULT,
-        )
+        # ── Auto-refresh interval combo (int ↔ index) ──
         self.auto_refresh_interval_row.connect(
             "notify::selected",
             self._on_interval_changed,
             settings,
         )
         try:
-            idx = AUTO_REFRESH_KEYS.index(settings.get_int("auto-refresh-interval"))
+            idx = AUTO_REFRESH_KEYS.index(
+                settings.get_int("auto-refresh-interval")
+            )
         except ValueError:
-            idx = len(AUTO_REFRESH_KEYS) - 1  # default to last (5 min)
+            idx = len(AUTO_REFRESH_KEYS) - 1
         self.auto_refresh_interval_row.set_selected(idx)
 
-        # ── Conditional visibility (custom-path / custom-quality / interval) ──
+        # ── Conditional visibility ──
         for key in ("player-type", "stream-quality", "auto-refresh"):
             self._settings_handlers.append(
                 settings.connect(f"changed::{key}", self._sync_visibility)
             )
         self._sync_visibility(settings, None)
 
-        # ── Export / Import (non-settings functionality) ──
+        # ── Export / Import ──
         self.export_button.connect("clicked", self._on_export_clicked)
         self.import_button.connect("clicked", self._on_import_clicked)
 
     # ── Teardown ─────────────────────────────────────────────
 
     def cleanup(self):
-        """Disconnect the GSettings handlers installed in ``__init__``.
-
-        Called by the window just before it drops its reference.  The
-        ``parent.settings`` object outlives this dialog, so without this
-        its signal connections would keep the dialog (and its whole
-        widget tree) alive for the lifetime of the application.
-        Idempotent.
-        """
+        """Undo GSettings signal handlers and bindings installed on open."""
         if self._settings is None:
             return
         for handler_id in self._settings_handlers:
-            if self._settings.handler_is_connected(handler_id):
-                self._settings.disconnect(handler_id)
+            try:
+                if self._settings.handler_is_connected(handler_id):
+                    self._settings.disconnect(handler_id)
+            except (TypeError, ValueError):
+                pass
         self._settings_handlers.clear()
+        for obj, prop in self._bindings:
+            try:
+                self._settings.unbind(obj, prop)
+            except (TypeError, ValueError):
+                pass
+        self._bindings.clear()
         self._settings = None
 
     # ── Visibility helpers ───────────────────────────────────
 
     @staticmethod
     def _on_combo_changed(row, _pspec, settings, key, keys):
-        """Widget → GSettings: write combo selection back to the schema."""
         idx = row.get_selected()
         if 0 <= idx < len(keys):
             settings.set_string(key, keys[idx])
 
     @staticmethod
     def _on_interval_changed(row, _pspec, settings):
-        """Widget → GSettings: write interval combo selection (int seconds)."""
         idx = row.get_selected()
         if 0 <= idx < len(AUTO_REFRESH_KEYS):
             settings.set_int("auto-refresh-interval", AUTO_REFRESH_KEYS[idx])
@@ -199,28 +219,41 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         self.custom_quality_row.set_visible(
             settings.get_string("stream-quality") == "Custom"
         )
-        self.auto_refresh_interval_row.set_visible(settings.get_boolean("auto-refresh"))
+        self.auto_refresh_interval_row.set_visible(
+            settings.get_boolean("auto-refresh")
+        )
+
+    # ── Feedback helper ──────────────────────────────────────
+
+    def _toast(self, message: str) -> None:
+        """Show feedback on this dialog, or the main window if closed."""
+        if self._settings is not None:
+            self.add_toast(Adw.Toast.new(message))
+            return
+        parent = getattr(self, "parent", None)
+        if parent is not None and hasattr(parent, "show_toast"):
+            parent.show_toast(message, 4)
 
     # ── Export streamers ─────────────────────────────────────
 
-    def _on_export_clicked(self, button):
+    def _on_export_clicked(self, _button):
         """Save all streamers as a comma-separated list to a text file."""
-        if not self.parent or not hasattr(self.parent, "all_streamers"):
+        parent = self.parent
+        if parent is None or not hasattr(parent, "all_streamers"):
             return
-
-        streamers_text = ", ".join(sorted(self.parent.all_streamers))
+        streamers_text = ", ".join(sorted(parent.all_streamers))
 
         dialog = Gtk.FileChooserNative.new(
-            title="Export Streamers List",
-            parent=self.parent,
+            title=_("Export Streamers List"),
+            parent=parent,
             action=Gtk.FileChooserAction.SAVE,
-            accept_label="_Save",
-            cancel_label="_Cancel",
+            accept_label=_("Save"),
+            cancel_label=_("Cancel"),
         )
         dialog.set_current_name("streamline-backup.txt")
 
         filter_text = Gtk.FileFilter()
-        filter_text.set_name("Text files")
+        filter_text.set_name(_("Text files"))
         filter_text.add_mime_type("text/plain")
         filter_text.add_pattern("*.txt")
         dialog.add_filter(filter_text)
@@ -229,86 +262,78 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         dialog.show()
 
     def _on_export_response(self, dialog, response, streamers_text):
-        """Handle the file chooser dialog response."""
         if response == Gtk.ResponseType.ACCEPT:
-            file_path = dialog.get_file().get_path()
-            try:
-                with open(file_path, "w") as file:
-                    file.write(streamers_text)
-                self.add_toast(
-                    Adw.Toast.new(_("Streamers list saved to {}").format(file_path))
-                )
-            except Exception as e:
-                logger.exception("Error saving file")
-                self.add_toast(Adw.Toast.new(_("Error saving file: {}").format(str(e))))
+            gfile = dialog.get_file()
+            file_path = gfile.get_path() if gfile is not None else None
+            if file_path is None:
+                self._toast(_("Error saving file"))
+            else:
+                try:
+                    with open(file_path, "w", encoding="utf-8") as file:
+                        file.write(streamers_text)
+                    self._toast(_("Streamers list saved to {}").format(file_path))
+                except OSError as exc:
+                    logger.exception("Error saving file")
+                    self._toast(_("Error saving file: {}").format(str(exc)))
         dialog.destroy()
 
-    def _on_import_clicked(self, button):
-        """Open a file chooser to import streamers list."""
+    # ── Import streamers ─────────────────────────────────────
+
+    def _on_import_clicked(self, _button):
         dialog = Gtk.FileChooserNative.new(
-            title="Import Streamers List",
+            title=_("Import Streamers List"),
             parent=self.parent,
             action=Gtk.FileChooserAction.OPEN,
-            accept_label="_Import",
-            cancel_label="_Cancel",
+            accept_label=_("Import"),
+            cancel_label=_("Cancel"),
         )
-
         filter_text = Gtk.FileFilter()
-        filter_text.set_name("Text files")
+        filter_text.set_name(_("Text files"))
         filter_text.add_mime_type("text/plain")
         filter_text.add_pattern("*.txt")
         dialog.add_filter(filter_text)
-
         dialog.connect("response", self._on_import_response)
         dialog.show()
 
     def _on_import_response(self, dialog, response):
-        """Handle the file chooser response and follow imported streamers."""
         if response == Gtk.ResponseType.ACCEPT:
-            file_path = dialog.get_file().get_path()
+            gfile = dialog.get_file()
+            file_path = gfile.get_path() if gfile is not None else None
+            if file_path is None:
+                self._toast(_("Error importing file"))
+                dialog.destroy()
+                return
             try:
-                with open(file_path) as file:
+                with open(file_path, encoding="utf-8") as file:
                     content = file.read()
-
-                # Parse comma- and newline-separated names
-                names = []
-                for part in content.split(","):
-                    for line in part.split("\n"):
-                        name = line.strip()
-                        if name:
-                            names.append(name)
-
-                if not names:
-                    self.add_toast(Adw.Toast.new(_("No streamer names found in file")))
-                    dialog.destroy()
-                    return
-
-                # Compute how many are new vs duplicates for the toast
-                existing = [s.lower() for s in self.parent.all_streamers]
-                new_count = sum(1 for n in names if n.lower() not in existing)
-                dup_count = len(names) - new_count
-
-                # Reuse the follow logic (adds new streamers, skips duplicates)
-                self.parent._handle_follow(", ".join(names))
-
-                # Show feedback on the dialog since main window may be covered
-                if new_count > 0 and dup_count > 0:
-                    self.add_toast(
-                        Adw.Toast.new(
-                            _("Added {} streamer(s) ({} already followed)").format(
-                                new_count, dup_count
-                            )
-                        )
-                    )
-                elif new_count > 0:
-                    self.add_toast(
-                        Adw.Toast.new(_("Added {} streamer(s)").format(new_count))
-                    )
-                else:
-                    self.add_toast(Adw.Toast.new(_("All streamers already followed")))
-            except Exception as e:
+            except OSError as exc:
                 logger.exception("Error importing file")
-                self.add_toast(
-                    Adw.Toast.new(_("Error importing file: {}").format(str(e)))
-                )
+                self._toast(_("Error importing file: {}").format(str(exc)))
+                dialog.destroy()
+                return
+
+            names = parse_usernames(content)
+            if not names:
+                self._toast(_("No streamer names found in file"))
+            else:
+                parent = self.parent
+                if parent is not None and hasattr(parent, "follow_usernames"):
+                    parent.follow_usernames(
+                        names, notify=False, on_done=self._on_import_finished
+                    )
         dialog.destroy()
+
+    def _on_import_finished(self, outcome):
+        if outcome.api_failed:
+            self._toast(_("Could not reach the Twitch API"))
+        elif outcome.added:
+            message = _("Added {} streamer(s)").format(len(outcome.added))
+            if outcome.invalid:
+                message += _(" ({} invalid)").format(len(outcome.invalid))
+            self._toast(message)
+        elif outcome.invalid:
+            self._toast(
+                _("{} invalid streamer name(s)").format(len(outcome.invalid))
+            )
+        else:
+            self._toast(_("All streamers already followed"))

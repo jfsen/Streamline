@@ -44,7 +44,16 @@
       "sources": [
         {
           "type": "dir",
-          "path": "."
+          "path": ".",
+          "skip": [
+            ".git",
+            "builddir",
+            ".flatpak-builder",
+            "build-flatpak",
+            "build-flatpak-repo",
+            "*.flatpak",
+            "__pycache__"
+          ]
         }
       ],
       "config-opts": ["--libdir=lib"]

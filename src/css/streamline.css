@@ -241,6 +241,16 @@ list.boxed-list.streamer-list
     opacity: 0.8;
 }
 
+/* ── Discover ── */
+.discover-category-art {
+    border-radius: 6px;
+}
+
+.discover-category-art .thumbnail-placeholder {
+    background-color: alpha(@view_fg_color, 0.06);
+    border-radius: 6px;
+}
+
 /* ── More-menu popover ── */
 popover.streamer-more-popover > contents {
     padding: 0;

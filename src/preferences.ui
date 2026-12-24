@@ -21,18 +21,6 @@
                                     name="subtitle"
                                     translatable="yes"
                                 >Change the color scheme</property>
-                <property name="model">
-                  <object class="GtkStringList">
-                    <items>
-                      <item translatable="yes">System</item>
-                      <item translatable="yes">Light</item>
-                      <item translatable="yes">Dark</item>
-                      <item translatable="yes">Anthracite</item>
-                      <item translatable="yes">Justin</item>
-                      <item translatable="yes">Oxide</item>
-                    </items>
-                  </object>
-                </property>
               </object>
             </child>
             <child>
@@ -124,16 +112,6 @@
                                     translatable="yes"
                                 >How often to check for live streams</property>
                 <property name="visible">False</property>
-                <property name="model">
-                  <object class="GtkStringList">
-                    <items>
-                      <item translatable="yes">3 minutes</item>
-                      <item translatable="yes">5 minutes</item>
-                      <item translatable="yes">10 minutes</item>
-                      <item translatable="yes">15 minutes</item>
-                    </items>
-                  </object>
-                </property>
               </object>
             </child>
           </object>

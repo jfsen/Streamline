@@ -37,17 +37,7 @@
 			<summary>Followed streamers</summary>
 			<description>List of followed Twitch streamers</description>
 		</key>
-		<key name="twitch-client-id" type="s">
-			<default>''</default>
-			<summary>Twitch Client ID</summary>
-			<description>Twitch API client ID for authentication</description>
-		</key>
-	    <key name="twitch-client-secret" type="s">
-            <default>''</default>
-            <summary>Twitch Client Secret</summary>
-            <description
-            >Twitch API client secret for authentication</description>
-	    </key>
+
         <key name="chat-alternating-background" type="b">
             <default>false</default>
             <summary>Alternating chat background</summary>

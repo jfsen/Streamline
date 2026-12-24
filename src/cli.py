@@ -19,52 +19,39 @@
 
 """CLI command handlers for Streamline.
 
-Provides headless play, follow/unfollow, and status commands so the
-application can be scripted and used from the terminal.
+Provides headless play, follow/unfollow, and status commands.  This
+module must not import GTK or Adw so the CLI works without a display.
 """
 
 import argparse
+import gettext
 import json
 import logging
-import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib
+from gi.repository import Gio
 
 from .api import TwitchAPI
-from .config import (
-    QUALITY_PRESETS,
-    TWITCH_CLIENT_ID,
-    TWITCH_CLIENT_SECRET,
-)
+from .config import TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET
+from .paths import APP_ID
+from .player import build_streamlink_command, find_player_executable
+from .streamers import StreamerService, parse_usernames
 
+_ = gettext.gettext
 logger = logging.getLogger(__name__)
-
-# Cache directory (shared with TwitchAPI._CACHE_DIR).
-_CACHE_DIR = Path(GLib.get_user_cache_dir()) / "Streamline"
-
-# Detects whether the app is running inside a Flatpak sandbox.
-IS_FLATPAK = os.path.exists("/.flatpak-info")
-
-# Base command used to invoke streamlink.
-STREAMLINK_CMD = ["streamlink"]
 
 
 class CliHandler:
-    """Parses CLI arguments and dispatches to the appropriate subcommand handler.
+    """Parses CLI arguments and dispatches to the appropriate subcommand.
 
     Each handler returns an exit code (0 = success, non-zero = failure).
     """
 
     def __init__(self, version):
         self.version = version
-        self.settings = Gio.Settings.new("org.jfsen.Streamline")
+        self.settings = Gio.Settings.new(APP_ID)
 
     # ── Argument parsing ──────────────────────────────────────
 
@@ -72,175 +59,152 @@ class CliHandler:
         """Parse CLI args and dispatch to the correct handler.
 
         Returns the process exit code.  Returns ``None`` when no CLI
-        command was detected and the GUI should be shown instead.
+        command was detected.
         """
+        argv = self._normalize_argv(argv)
         parser = self._build_parser()
         try:
             args = parser.parse_args(argv[1:])
-        except SystemExit:
-            # argparse already printed the help / error message.
-            return 2
+        except SystemExit as exc:
+            code = exc.code
+            if isinstance(code, int):
+                return code
+            return 0 if code is None else 2
 
         if args.command is None:
             return None
-
         return args.func(args)
+
+    def _subcommand_definitions(self):
+        """Single source of truth for subcommand names, args and handlers."""
+        usernames_help = _(
+            "Comma-separated Twitch usernames (e.g. shroud,lirik)"
+        )
+        return (
+            (
+                "play",
+                _("Play a stream"),
+                [("username", {"help": _("Twitch username to watch")})],
+                self._handle_play,
+            ),
+            (
+                "follow",
+                _("Follow one or more streamers"),
+                [("usernames", {"help": usernames_help})],
+                self._handle_follow,
+            ),
+            (
+                "unfollow",
+                _("Unfollow one or more streamers"),
+                [("usernames", {"help": usernames_help})],
+                self._handle_unfollow,
+            ),
+            (
+                "status",
+                _("Show status of followed streamers"),
+                [
+                    (
+                        "--json",
+                        {
+                            "action": "store_true",
+                            "dest": "json_output",
+                            "help": _(
+                                "Output in machine-parseable JSON format"
+                            ),
+                        },
+                    )
+                ],
+                self._handle_status,
+            ),
+        )
+
+    def _normalize_argv(self, argv):
+        """Rewrite ``streamline USERNAME`` to ``streamline play USERNAME``."""
+        argv = list(argv)
+        commands = {name for name, *_rest in self._subcommand_definitions()}
+        if len(argv) >= 2 and not argv[1].startswith("-"):
+            if argv[1] not in commands:
+                return [argv[0], "play", *argv[1:]]
+        return argv
 
     def _build_parser(self):
         parser = argparse.ArgumentParser(
             prog="streamline",
-            description="Watch Twitch streams in your local media player.",
-            epilog="Shortcut:  streamline USERNAME  (equivalent to 'streamline play USERNAME')",
+            description=_("Watch Twitch streams in your local media player."),
+            epilog=_(
+                "Shortcut:  streamline USERNAME  "
+                "(equivalent to 'streamline play USERNAME')"
+            ),
         )
         parser.add_argument(
             "-V", "--version", action="version", version=f"streamline {self.version}"
         )
-        sub = parser.add_subparsers(dest="command", title="commands")
-
-        # ── play ──
-        p_play = sub.add_parser("play", help="Play a stream")
-        p_play.add_argument("username", help="Twitch username to watch")
-        p_play.set_defaults(func=self._handle_play)
-
-        # ── follow ──
-        p_follow = sub.add_parser("follow", help="Follow one or more streamers")
-        p_follow.add_argument(
-            "usernames",
-            help="Comma-separated Twitch usernames (e.g. shroud,lirik)",
-        )
-        p_follow.set_defaults(func=self._handle_follow)
-
-        # ── unfollow ──
-        p_unfollow = sub.add_parser("unfollow", help="Unfollow one or more streamers")
-        p_unfollow.add_argument(
-            "usernames",
-            help="Comma-separated Twitch usernames (e.g. shroud,lirik)",
-        )
-        p_unfollow.set_defaults(func=self._handle_unfollow)
-
-        # ── status ──
-        p_status = sub.add_parser("status", help="Show status of followed streamers")
-        p_status.add_argument(
-            "--json",
+        parser.add_argument(
+            "-d",
+            "--debug",
             action="store_true",
-            dest="json_output",
-            help="Output in machine-parseable JSON format",
+            help=_("Enable debug logging"),
         )
-        p_status.set_defaults(func=self._handle_status)
-
+        sub = parser.add_subparsers(dest="command", title=_("commands"))
+        for name, help_text, args, handler in self._subcommand_definitions():
+            command_parser = sub.add_parser(name, help=help_text)
+            for arg_name, kwargs in args:
+                command_parser.add_argument(arg_name, **kwargs)
+            command_parser.set_defaults(func=handler)
         return parser
 
-    # ── Command error helpers ─────────────────────────────────
+    # ── Helpers ──────────────────────────────────────────────
 
     @staticmethod
     def _err(msg, code=1):
         print(msg, file=sys.stderr)
         return code
 
-    def _get_player_settings(self):
-        """Read player-related settings from GSettings."""
-        return {
-            "player_type": self.settings.get_string("player-type"),
-            "custom_player_path": self.settings.get_string("custom-player-path"),
-            "stream_quality": self.settings.get_string("stream-quality"),
-            "custom_quality": self.settings.get_string("custom-quality"),
-            "low_latency": self.settings.get_boolean("low-latency"),
-        }
-
-    def _find_executable(self, name):
-        """Find an executable on the host system (Flatpak-aware)."""
-        if IS_FLATPAK:
-            try:
-                result = subprocess.run(
-                    ["flatpak-spawn", "--host", "which", name],
-                    capture_output=True,
-                    text=True,
-                )
-                if result.returncode == 0:
-                    return result.stdout.strip()
-            except subprocess.SubprocessError:
-                pass
-            return None
-        return shutil.which(name)
-
-    def _get_player_executable(self, settings):
-        """Return the path to the configured media player, or None if not found."""
-        if settings["player_type"] == "custom":
-            path = settings["custom_player_path"]
-            if not path:
-                return None
-            return self._find_executable(path)
-        return self._find_executable(settings["player_type"])
-
-    # ── Twitch API helper ─────────────────────────────────────
+    @staticmethod
+    def _credentials_help():
+        return _(
+            "Twitch API credentials not configured.\n"
+            "Copy src/credentials.example.py to src/credentials.py "
+            "and fill in your keys, or set STREAMLINE_TWITCH_CLIENT_ID "
+            "and STREAMLINE_TWITCH_CLIENT_SECRET."
+        )
 
     def _init_api(self):
-        """Create a TwitchAPI instance if credentials are configured."""
         if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
             return None
-        try:
-            return TwitchAPI(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
-        except Exception:
-            logger.debug("CLI API init failed — credentials may be missing")
-            return None
+        return TwitchAPI(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
 
     # ── play ──────────────────────────────────────────────────
 
     def _handle_play(self, args):
-        username = args.username.lower().strip()
-        url = f"https://www.twitch.tv/{username}"
+        username = args.username.strip().lstrip("#").lower()
+        if not username:
+            return self._err(_("No username provided."))
 
-        settings = self._get_player_settings()
-        player_cmd = self._get_player_executable(settings)
+        player_cmd = find_player_executable(self.settings)
         if not player_cmd:
-            player = settings["player_type"]
+            player = self.settings.get_string("player-type")
             if player == "custom":
-                path = settings["custom_player_path"]
+                path = self.settings.get_string("custom-player-path")
                 if path:
-                    msg = f"Could not find {path} on your system."
+                    msg = _("Could not find {} on your system.").format(path)
                 else:
-                    msg = "No custom player executable configured."
+                    msg = _("No custom player executable configured.")
             else:
-                msg = f"Could not find {player} on your system. Please install it."
+                msg = _(
+                    "Could not find {} on your system. Please install it."
+                ).format(player)
             return self._err(msg)
 
-        # Build quality string
-        if settings["stream_quality"] == "Custom":
-            quality = settings["custom_quality"]
-        else:
-            quality = QUALITY_PRESETS[settings["stream_quality"]]
+        cmd = build_streamlink_command(
+            self.settings,
+            f"https://www.twitch.tv/{username}",
+            player_cmd=player_cmd,
+            is_vod=False,
+            title=f"Streamline - {username}",
+        )
 
-        cmd = list(STREAMLINK_CMD)
-
-        if settings["low_latency"]:
-            cmd.append("--twitch-low-latency")
-
-        if IS_FLATPAK:
-            cmd.extend(
-                [
-                    "--title",
-                    f"Streamline - {username}",
-                    "--player",
-                    "flatpak-spawn",
-                    "--player-args",
-                    f"--host {player_cmd}",
-                    url,
-                    quality,
-                ]
-            )
-        else:
-            cmd.extend(
-                [
-                    "--title",
-                    f"Streamline - {username}",
-                    "--player",
-                    player_cmd,
-                    url,
-                    quality,
-                ]
-            )
-
-        print(f"Starting stream: {username} ({quality})")
+        print(_("Starting stream: {}").format(username))
         try:
             subprocess.Popen(
                 cmd,
@@ -250,143 +214,85 @@ class CliHandler:
             )
         except FileNotFoundError:
             return self._err(
-                "Streamlink not found. Please install it:\n  pip install streamlink"
+                _("Streamlink not found. Please install it:\n  pip install streamlink")
             )
         return 0
 
     # ── follow ────────────────────────────────────────────────
 
     def _handle_follow(self, args):
+        names = parse_usernames(args.usernames)
+        if not names:
+            return self._err(_("No usernames provided."))
+
         api = self._init_api()
-        raw = [u.strip() for u in args.usernames.split(",") if u.strip()]
-        if not raw:
-            return self._err("No usernames provided.")
+        if api is None:
+            return self._err(self._credentials_help())
 
-        usernames = [u.lower() for u in raw]
-
-        # Validate usernames against Twitch API
-        valid = set()
-        invalid = []
-        if api:
-            try:
-                api.get_users(usernames)
-                for u in usernames:
-                    if u in api.user_cache:
-                        valid.add(u)
-                    else:
-                        invalid.append(u)
-            except Exception:
-                return self._err(
-                    "Could not reach the Twitch API. Check your internet connection."
-                )
-        else:
+        service = StreamerService(self.settings, api)
+        outcome = service.follow(names)
+        if outcome.api_failed:
             return self._err(
-                "Twitch API credentials not configured.\n"
-                "Copy src/credentials.example.py to "
-                "src/credentials.py and fill in your keys."
+                _("Could not reach the Twitch API. Check your internet connection.")
             )
 
-        # Read current streamers from GSettings
-        current = list(self.settings.get_strv("streamers"))
-        existing = [s.lower() for s in current]
-        added = []
-        skipped = []
-
-        for u in sorted(valid):
-            if u.lower() in existing:
-                skipped.append(u)
-            else:
-                current.append(u)
-                added.append(u)
-                existing.append(u.lower())
-
-        self.settings.set_strv("streamers", current)
-
-        # Update the streams cache so the new streamers show in
-        # `status` immediately instead of only after the 60 s cooldown.
-        if api:
-            for u in added:
-                api.update_streams_cache(u, add=True)
-
-        # Report
-        if added:
-            print(f"Followed: {', '.join(added)}")
-        if skipped:
-            print(f"Already followed: {', '.join(skipped)}")
-        if invalid:
-            print(f"Not found on Twitch: {', '.join(invalid)}", file=sys.stderr)
-        if not added and not skipped and invalid:
+        if outcome.added:
+            print(_("Followed: {}").format(", ".join(outcome.added)))
+        if outcome.already:
+            print(_("Already followed: {}").format(", ".join(outcome.already)))
+        if outcome.invalid:
+            print(
+                _("Not found on Twitch: {}").format(", ".join(outcome.invalid)),
+                file=sys.stderr,
+            )
+        if not outcome.added and not outcome.already and outcome.invalid:
             return 1
         return 0
 
     # ── unfollow ──────────────────────────────────────────────
 
     def _handle_unfollow(self, args):
-        raw = [u.strip() for u in args.usernames.split(",") if u.strip()]
-        if not raw:
-            return self._err("No usernames provided.")
+        names = parse_usernames(args.usernames)
+        if not names:
+            return self._err(_("No usernames provided."))
 
-        usernames = [u.lower() for u in raw]
-
-        current = list(self.settings.get_strv("streamers"))
-        lower_current = [s.lower() for s in current]
-
-        removed = []
-        not_followed = []
-        remaining = []
-
-        for s in current:
-            if s.lower() in usernames:
-                removed.append(s)
-            else:
-                remaining.append(s)
-
-        for u in usernames:
-            if u not in lower_current:
-                not_followed.append(u)
-
-        self.settings.set_strv("streamers", remaining)
-
+        service = StreamerService(self.settings)
+        removed, not_followed = service.unfollow(names)
         if removed:
-            print(f"Unfollowed: {', '.join(removed)}")
+            print(_("Unfollowed: {}").format(", ".join(removed)))
         if not_followed:
-            print(f"Not currently followed: {', '.join(not_followed)}", file=sys.stderr)
+            print(
+                _("Not currently followed: {}").format(", ".join(not_followed)),
+                file=sys.stderr,
+            )
         return 0
 
     # ── status ────────────────────────────────────────────────
 
     def _handle_status(self, args):
-        api = self._init_api()
-        current = list(self.settings.get_strv("streamers"))
-
+        current = StreamerService(self.settings).streamers()
         if not current:
             if args.json_output:
                 print(json.dumps({"online": [], "offline": []}))
             else:
-                print("No streamers followed yet.")
+                print(_("No streamers followed yet."))
             return 0
 
-        if not api:
-            return self._err(
-                "Twitch API credentials not configured.\n"
-                "Copy src/credentials.example.py to "
-                "src/credentials.py and fill in your keys."
-            )
+        api = self._init_api()
+        if api is None:
+            return self._err(self._credentials_help())
 
         try:
             online_usernames, offline_usernames, streamer_info = api.get_streams(
                 current
             )
-        except Exception:
+        except Exception as exc:
+            logger.debug("Status fetch failed: %s", exc)
             return self._err(
-                "Could not reach the Twitch API. Check your internet connection."
+                _("Could not reach the Twitch API. Check your internet connection.")
             )
 
-        # Display names come from the user cache (persisted to disk and
-        # populated by get_streams above when the cache is stale).
-        # Sort online alphabetically (the API returns them by viewer count).
         online_usernames = sorted(online_usernames)
-
         if args.json_output:
             self._print_status_json(
                 online_usernames, offline_usernames, streamer_info, api
@@ -395,17 +301,19 @@ class CliHandler:
             self._print_status_human(
                 online_usernames, offline_usernames, streamer_info, api
             )
-
         return 0
 
     @staticmethod
     def _print_status_human(online, offline, info, api):
-        """Print human-friendly status table."""
+        """Print a human-friendly status table."""
+        bold = "\033[1m" if sys.stdout.isatty() else ""
+        reset = "\033[0m" if sys.stdout.isatty() else ""
+
         if online:
-            print("\033[1m  ONLINE\033[0m")
-            for u in online:
-                display = api.user_cache.get(u, {}).get("name", u)
-                data = info.get(u, {})
+            print(f"{bold}  {_('ONLINE')}{reset}")
+            for username in online:
+                display = api.user_cache.get(username, {}).get("name", username)
+                data = info.get(username, {})
                 game = data.get("game", "")
                 viewers = data.get("viewers", 0)
                 parts = [display]
@@ -417,8 +325,10 @@ class CliHandler:
             print()
 
         if offline:
-            print("\033[1m  OFFLINE\033[0m")
-            names = [api.user_cache.get(u, {}).get("name", u) for u in sorted(offline)]
+            print(f"{bold}  {_('OFFLINE')}{reset}")
+            names = [
+                api.user_cache.get(u, {}).get("name", u) for u in sorted(offline)
+            ]
             if names:
                 term_width = shutil.get_terminal_size((80, 24)).columns
                 col_width = max(len(n) for n in names) + 3
@@ -431,39 +341,35 @@ class CliHandler:
 
         total = len(online) + len(offline)
         print(
-            f"Total: {len(online)} online, {len(offline)} offline (of {total} followed)"
+            _("Total: {} online, {} offline (of {} followed)").format(
+                len(online), len(offline), total
+            )
         )
 
     @staticmethod
     def _print_status_json(online, offline, info, api):
         """Print status as JSON for scripting."""
         online_data = []
-        for u in online:
+        for username in online:
             entry = {
-                "username": u,
-                "display_name": api.user_cache.get(u, {}).get("name", u),
+                "username": username,
+                "display_name": api.user_cache.get(username, {}).get(
+                    "name", username
+                ),
             }
-            data = info.get(u, {})
-            if "game" in data:
-                entry["game"] = data["game"]
-            if "title" in data:
-                entry["title"] = data["title"]
-            if "viewers" in data:
-                entry["viewers"] = data["viewers"]
+            data = info.get(username, {})
+            for key in ("game", "title", "viewers"):
+                if key in data:
+                    entry[key] = data[key]
             online_data.append(entry)
 
-        offline_data = []
-        for u in sorted(offline):
-            offline_data.append(
-                {
-                    "username": u,
-                    "display_name": api.user_cache.get(u, {}).get("name", u),
-                }
-            )
-
-        print(
-            json.dumps(
-                {"online": online_data, "offline": offline_data},
-                indent=2,
-            )
-        )
+        offline_data = [
+            {
+                "username": username,
+                "display_name": api.user_cache.get(username, {}).get(
+                    "name", username
+                ),
+            }
+            for username in sorted(offline)
+        ]
+        print(json.dumps({"online": online_data, "offline": offline_data}, indent=2))

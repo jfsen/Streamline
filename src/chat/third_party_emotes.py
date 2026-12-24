@@ -17,169 +17,141 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""BTTV and 7TV emote provider — fetches global and channel emotes."""
+"""BTTV, 7TV and FFZ emote provider — fetches global and channel emotes."""
 
-import json
+from __future__ import annotations
+
 import logging
 import threading
 from datetime import datetime, timezone
-from pathlib import Path
 
 import requests
-from gi.repository import GLib
 
+from .. import paths
+from ..cache import JsonFile
 from .config import (
+    EMOTE_API_TIMEOUT,
+    EMOTE_CACHE_TTL,
     _BTTV_CHANNEL,
     _BTTV_GLOBAL,
     _FFZ_CHANNEL,
     _FFZ_GLOBAL,
     _SEVENTV_CHANNEL,
     _SEVENTV_GLOBAL,
-    EMOTE_CACHE_TTL,
 )
 
 logger = logging.getLogger(__name__)
 
-# Global emote endpoints should never 404 — a 404 here means the
-# third-party service itself is down or the API changed.
-_GLOBAL_URLS = {_BTTV_GLOBAL, _SEVENTV_GLOBAL, _FFZ_GLOBAL}
 
 # ── Cache ───────────────────────────────────────────────────
-_CACHE_DIR = Path(GLib.get_user_cache_dir()) / "Streamline" / "emotes"
 
 
-def _cache_path(source, identifier, prefer_static=False):
-    _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+def _cache_path(source: str, identifier: str, prefer_static: bool = False):
     suffix = "-static" if prefer_static else ""
-    return _CACHE_DIR / f"{source}-{identifier}{suffix}.json"
+    return paths.emote_json_dir() / f"{source}-{identifier}{suffix}.json"
 
 
-def _load_cache(source, identifier, prefer_static=False):
-    path = _cache_path(source, identifier, prefer_static)
-    if not path.exists():
+def _load_cache(source: str, identifier: str, prefer_static: bool = False):
+    data = JsonFile(_cache_path(source, identifier, prefer_static)).read()
+    if not isinstance(data, dict):
         return None
     try:
-        with open(path) as f:
-            data = json.load(f)
         age = datetime.now(timezone.utc) - datetime.fromisoformat(data["ts"])
         scope = "global" if identifier == "global" else "channel"
         if age.total_seconds() > EMOTE_CACHE_TTL[source][scope]:
             logger.debug("Cache expired: %s/%s", source, identifier)
             return None
         emotes = data["emotes"]
-        # Invalidate old-format caches (plain string URLs instead of {url, source})
+        if not isinstance(emotes, dict):
+            return None
+        # Invalidate old-format caches (plain URL strings).
         if emotes and isinstance(next(iter(emotes.values())), str):
             logger.debug("Invalidating old-format cache: %s/%s", source, identifier)
             return None
         logger.debug("Cache hit: %s/%s (%s emotes)", source, identifier, len(emotes))
         return emotes
-    except (json.JSONDecodeError, KeyError) as e:
-        logger.debug("Corrupt emote cache %s/%s: %s", source, identifier, e)
-        return None
-    except OSError as e:
-        logger.debug("Failed to read emote cache %s/%s: %s", source, identifier, e)
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.debug("Corrupt emote cache %s/%s: %s", source, identifier, exc)
         return None
 
 
-def _save_cache(source, identifier, emotes, prefer_static=False):
-    try:
-        with open(_cache_path(source, identifier, prefer_static), "w") as f:
-            json.dump(
-                {
-                    "ts": datetime.now(timezone.utc).isoformat(),
-                    "emotes": emotes,
-                },
-                f,
-                indent=2,
-            )
-    except OSError:
-        logger.debug("Failed to save emote cache %s/%s", source, identifier)
-        pass
+def _save_cache(
+    source: str, identifier: str, emotes: dict, prefer_static: bool = False
+) -> None:
+    JsonFile(_cache_path(source, identifier, prefer_static)).write(
+        {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "emotes": emotes,
+        }
+    )
 
 
 # ── Fetching ────────────────────────────────────────────────
 
 
-def _fetch_json(url):
+def _fetch_json(url: str, is_global: bool = False):
     try:
-        r = requests.get(url, timeout=10)
-        r.raise_for_status()
-        return r.json()
-    except requests.HTTPError as e:
-        if e.response is not None and e.response.status_code == 404:
-            if url in _GLOBAL_URLS:
-                # Global endpoint 404 — the service itself may be down.
-                logger.warning("Global emote endpoint returned 404: %s", url)
-            else:
-                # Channel-specific 404 — streamer simply doesn't use this service.
-                logger.debug("Streamer does not use this emote service: %s", url)
+        response = requests.get(url, timeout=EMOTE_API_TIMEOUT)
+        response.raise_for_status()
+        return response.json()
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else None
+        if status == 404 and not is_global:
+            # Channel-specific 404: streamer simply doesn't use this service.
+            logger.debug("Streamer does not use this emote service: %s", url)
         else:
-            logger.warning("HTTP error fetching %s: %s", url, e)
+            logger.warning("HTTP error fetching %s: %s", url, exc)
         return None
-    except requests.RequestException as e:
-        logger.warning("Failed to fetch %s: %s", url, e)
+    except requests.RequestException as exc:
+        logger.warning("Failed to fetch %s: %s", url, exc)
         return None
-        return None
 
 
-def _bttv_url(emote_id, prefer_static):
-    """Build a BTTV emote URL. Append .png to force static when requested."""
-    url = f"https://cdn.betterttv.net/emote/{emote_id}/1x"
-    if prefer_static:
-        url += ".png"
-    return url
-
-
-def _fetch_bttv_global(prefer_static=False):
-    cached = _load_cache("bttv", "global", prefer_static)
+def _fetch_emotes(source, identifier, url, parse_fn, prefer_static, is_global):
+    """Load an emote set from cache or fetch + cache it."""
+    cached = _load_cache(source, identifier, prefer_static)
     if cached is not None:
         return cached
-    logger.debug("Cache miss: bttv/global, fetching")
-    data = _fetch_json(_BTTV_GLOBAL)
+    logger.debug("Cache miss: %s/%s, fetching", source, identifier)
+    data = _fetch_json(url, is_global=is_global)
     if data is None:
         return {}  # API error — don't overwrite any existing cache
-    emotes = {
-        e["code"]: {
-            "url": _bttv_url(e["id"], prefer_static),
-            "source": "BTTV",
-        }
-        for e in data
-        if e.get("code")
-    }
-    _save_cache("bttv", "global", emotes, prefer_static)
+    try:
+        emotes = parse_fn(data, prefer_static)
+    except (KeyError, TypeError, AttributeError) as exc:
+        logger.warning("Unexpected %s emote payload: %s", source, exc)
+        return {}
+    _save_cache(source, identifier, emotes, prefer_static)
     return emotes
 
 
-def _fetch_bttv_channel(user_id, prefer_static=False):
-    cached = _load_cache("bttv", user_id, prefer_static)
-    if cached is not None:
-        return cached
-    logger.debug("Cache miss: bttv/%s, fetching", user_id)
-    data = _fetch_json(_BTTV_CHANNEL.format(user_id=user_id))
-    if data is None:
-        return {}  # API error — don't overwrite any existing cache
-    shared = data.get("sharedEmotes", [])
-    channel = data.get("channelEmotes", [])
-    emotes = {}
-    for e in shared + channel:
-        code = e.get("code")
-        if code:
-            emotes[code] = {
-                "url": _bttv_url(e["id"], prefer_static),
-                "source": "BTTV",
-            }
-    _save_cache("bttv", user_id, emotes, prefer_static)
-    return emotes
+# ── Provider parsers ────────────────────────────────────────
 
 
-def _pick_7tv_file(files, prefer_static):
-    """Pick the best file from 7TV's files array.
+def _bttv_emotes(emotes: list, prefer_static: bool) -> dict:
+    result = {}
+    for emote in emotes:
+        code = emote.get("code")
+        emote_id = emote.get("id")
+        if code and emote_id:
+            url = f"https://cdn.betterttv.net/emote/{emote_id}/1x"
+            if prefer_static:
+                url += ".png"
+            result[code] = {"url": url, "source": "BTTV"}
+    return result
 
-    When prefer_static is True, prefer ``static_name`` when available,
-    then fall back to files with ``frame_count == 0``.
-    Otherwise use the first file (typically the highest quality
-    animated version).
-    """
+
+def _parse_bttv_global(data, prefer_static):
+    return _bttv_emotes(data if isinstance(data, list) else [], prefer_static)
+
+
+def _parse_bttv_channel(data, prefer_static):
+    emotes = data.get("sharedEmotes", []) + data.get("channelEmotes", [])
+    return _bttv_emotes(emotes, prefer_static)
+
+
+def _pick_7tv_file(files: list, prefer_static: bool):
+    """Pick a file name from 7TV's files array."""
     if not files:
         return None
     if prefer_static:
@@ -192,100 +164,78 @@ def _pick_7tv_file(files, prefer_static):
     return files[0]["name"]
 
 
-def _fetch_7tv_global(prefer_static=False):
-    cached = _load_cache("7tv", "global", prefer_static)
-    if cached is not None:
-        return cached
-    logger.debug("Cache miss: 7tv/global, fetching")
-    data = _fetch_json(_SEVENTV_GLOBAL)
-    if data is None:
-        return {}  # API error — don't overwrite any existing cache
-    emotes = {}
-    for e in data.get("emotes", []):
-        name = e.get("name")
-        emote_id = e.get("id")
-        if name and emote_id:
-            host = e.get("data", {}).get("host", {})
-            files = host.get("files", [])
-            url = _pick_7tv_file(files, prefer_static) or f"{emote_id}/1x.webp"
-            emotes[name] = {
-                "url": f"https:{host.get('url', '//cdn.7tv.app/emote')}/{url}",
-                "source": "7TV",
+def _seventv_emotes(emotes: list, prefer_static: bool) -> dict:
+    result = {}
+    for emote in emotes:
+        name = emote.get("name")
+        emote_id = emote.get("id")
+        if not (name and emote_id):
+            continue
+        host = (emote.get("data") or {}).get("host") or {}
+        files = host.get("files") or []
+        filename = _pick_7tv_file(files, prefer_static) or f"{emote_id}/1x.webp"
+        base = host.get("url") or "//cdn.7tv.app/emote"
+        result[name] = {"url": f"https:{base}/{filename}", "source": "7TV"}
+    return result
+
+
+def _parse_7tv_global(data, prefer_static):
+    return _seventv_emotes(data.get("emotes", []), prefer_static)
+
+
+def _parse_7tv_channel(data, prefer_static):
+    emote_set = data.get("emote_set") or {}
+    return _seventv_emotes(emote_set.get("emotes", []), prefer_static)
+
+
+def _ffz_emotes(emoticons: list) -> dict:
+    result = {}
+    for emote in emoticons:
+        name = emote.get("name")
+        emote_id = emote.get("id")
+        if (
+            name
+            and emote_id
+            and not emote.get("hidden")
+            and not emote.get("modifier")
+        ):
+            result[name] = {
+                "url": f"https://cdn.frankerfacez.com/emoticon/{emote_id}/1",
+                "source": "FFZ",
             }
-    _save_cache("7tv", "global", emotes, prefer_static)
-    return emotes
+    return result
 
 
-def _fetch_7tv_channel(user_id, prefer_static=False):
-    cached = _load_cache("7tv", user_id, prefer_static)
-    if cached is not None:
-        return cached
-    logger.debug("Cache miss: 7tv/%s, fetching", user_id)
-    data = _fetch_json(_SEVENTV_CHANNEL.format(user_id=user_id))
-    if data is None:
-        return {}  # API error — don't overwrite any existing cache
-    emotes = {}
-    for es in data.get("emote_set", {}).get("emotes", []):
-        name = es.get("name")
-        emote_id = es.get("id")
-        if name and emote_id:
-            host = es.get("data", {}).get("host", {})
-            files = host.get("files", [])
-            url = _pick_7tv_file(files, prefer_static) or f"{emote_id}/1x.webp"
-            emotes[name] = {
-                "url": f"https:{host.get('url', '//cdn.7tv.app/emote')}/{url}",
-                "source": "7TV",
-            }
-    _save_cache("7tv", user_id, emotes, prefer_static)
-    return emotes
-
-
-def _fetch_ffz_global(prefer_static=False):
-    """Fetch FFZ global emotes."""
-    cached = _load_cache("ffz", "global", prefer_static)
-    if cached is not None:
-        return cached
-    logger.debug("Cache miss: ffz/global, fetching")
-    data = _fetch_json(_FFZ_GLOBAL)
-    if data is None:
-        return {}  # API error — don't overwrite any existing cache
-    emotes = {}
+def _parse_ffz_global(data, _prefer_static):
+    result = {}
+    sets = data.get("sets", {})
     for set_id in data.get("default_sets", []):
-        for e in data.get("sets", {}).get(str(set_id), {}).get("emoticons", []):
-            name = e.get("name")
-            eid = e.get("id")
-            if name and eid and not e.get("hidden") and not e.get("modifier"):
-                emotes[name] = {
-                    "url": f"https://cdn.frankerfacez.com/emoticon/{eid}/1",
-                    "source": "FFZ",
-                }
-    _save_cache("ffz", "global", emotes, prefer_static)
-    return emotes
+        emoticons = (sets.get(str(set_id)) or {}).get("emoticons", [])
+        result.update(_ffz_emotes(emoticons))
+    return result
 
 
-def _fetch_ffz_channel(user_id, prefer_static=False):
-    """Fetch FFZ channel emotes."""
-    cached = _load_cache("ffz", user_id, prefer_static)
-    if cached is not None:
-        return cached
-    logger.debug("Cache miss: ffz/%s, fetching", user_id)
-    data = _fetch_json(_FFZ_CHANNEL.format(user_id=user_id))
-    if data is None:
-        return {}  # API error — don't overwrite any existing cache
-    emotes = {}
-    room = data.get("room", {})
-    room_set = room.get("set")
-    if room_set:
-        for e in data.get("sets", {}).get(str(room_set), {}).get("emoticons", []):
-            name = e.get("name")
-            eid = e.get("id")
-            if name and eid and not e.get("hidden") and not e.get("modifier"):
-                emotes[name] = {
-                    "url": f"https://cdn.frankerfacez.com/emoticon/{eid}/1",
-                    "source": "FFZ",
-                }
-    _save_cache("ffz", user_id, emotes, prefer_static)
-    return emotes
+def _parse_ffz_channel(data, _prefer_static):
+    room_set = (data.get("room") or {}).get("set")
+    if not room_set:
+        return {}
+    sets = data.get("sets", {})
+    emoticons = (sets.get(str(room_set)) or {}).get("emoticons", [])
+    return _ffz_emotes(emoticons)
+
+
+# ── Trie ────────────────────────────────────────────────────
+
+
+def build_trie(emotes: dict[str, dict]) -> dict:
+    """Build a character trie from emote names for fast text scanning."""
+    trie: dict = {}
+    for name, data in emotes.items():
+        node = trie
+        for ch in name:
+            node = node.setdefault(ch, {})
+        node[""] = data  # sentinel holds {url, source}
+    return trie
 
 
 # ── Public API ──────────────────────────────────────────────
@@ -297,68 +247,98 @@ class ThirdPartyEmotes:
     def __init__(self, user_id, prefer_static=False):
         self._user_id = user_id
         self._prefer_static = prefer_static
-        self._emotes = {}  # name → url
-        self._trie = {}
-        self._lock = threading.Lock()
+        self._emotes: dict[str, dict] = {}
+        self._trie: dict = {}
 
-    def load(self):
-        """Fetch all emote sets in parallel, building the trie incrementally.
+    def load(self) -> None:
+        """Fetch all emote sets in parallel, then merge in priority order.
 
-        Order matters for priority: later updates overwrite earlier ones.
-        Priority (lowest→highest): FFZ < 7TV < BTTV, channel > global.
+        Priority (lowest→highest): FFZ < 7TV < BTTV, global < channel.
+        Results are merged after all fetches finish so the outcome is
+        deterministic regardless of which request completes first.
         """
         ps = self._prefer_static
-        fetchers = [
-            lambda: _fetch_ffz_global(ps),
-            lambda: _fetch_7tv_global(ps),
-            lambda: _fetch_bttv_global(ps),
+        jobs = [
+            lambda: _fetch_emotes(
+                "ffz", "global", _FFZ_GLOBAL, _parse_ffz_global, ps, True
+            ),
+            lambda: _fetch_emotes(
+                "7tv", "global", _SEVENTV_GLOBAL, _parse_7tv_global, ps, True
+            ),
+            lambda: _fetch_emotes(
+                "bttv", "global", _BTTV_GLOBAL, _parse_bttv_global, ps, True
+            ),
         ]
         if self._user_id:
-            fetchers.append(lambda: _fetch_ffz_channel(self._user_id, ps))
-            fetchers.append(lambda: _fetch_7tv_channel(self._user_id, ps))
-            fetchers.append(lambda: _fetch_bttv_channel(self._user_id, ps))
+            user_id = self._user_id
+            jobs.extend(
+                [
+                    lambda: _fetch_emotes(
+                        "ffz",
+                        user_id,
+                        _FFZ_CHANNEL.format(user_id=user_id),
+                        _parse_ffz_channel,
+                        ps,
+                        False,
+                    ),
+                    lambda: _fetch_emotes(
+                        "7tv",
+                        user_id,
+                        _SEVENTV_CHANNEL.format(user_id=user_id),
+                        _parse_7tv_channel,
+                        ps,
+                        False,
+                    ),
+                    lambda: _fetch_emotes(
+                        "bttv",
+                        user_id,
+                        _BTTV_CHANNEL.format(user_id=user_id),
+                        _parse_bttv_channel,
+                        ps,
+                        False,
+                    ),
+                ]
+            )
+
+        results: list[dict] = [{} for _ in jobs]
+
+        def _run(index: int, job) -> None:
+            try:
+                results[index] = job()
+            except Exception as exc:  # defensive: a provider must not break chat
+                logger.warning("Emote provider %s failed: %s", index, exc)
 
         threads = []
-        for fetch in fetchers:
-            t = threading.Thread(
-                target=self._fetch_and_merge, args=(fetch,), daemon=True
+        for index, job in enumerate(jobs):
+            thread = threading.Thread(
+                target=_run, args=(index, job), daemon=True, name="emote-fetch"
             )
-            t.start()
-            threads.append(t)
-        for t in threads:
-            t.join()
+            thread.start()
+            threads.append(thread)
+        for thread in threads:
+            thread.join()
+
+        merged: dict[str, dict] = {}
+        for result in results:
+            merged.update(result)
+        self._emotes = merged
+        self._trie = build_trie(merged)
         logger.debug(
             "Loaded %s third-party emotes for %s",
-            len(self._emotes),
+            len(merged),
             self._user_id or "global-only",
         )
 
-    def _fetch_and_merge(self, fetch_fn):
-        """Fetch one emote set and merge it into the global dict."""
-        result = fetch_fn()
-        with self._lock:
-            self._emotes.update(result)
-            self._build_trie()
-
-    def _build_trie(self):
-        """Build a trie from emote names for fast text scanning."""
-        new_trie = {}
-        for name, data in self._emotes.items():
-            node = new_trie
-            for ch in name:
-                node = node.setdefault(ch, {})
-            node[""] = data  # sentinel holds {url, source}
-        self._trie = new_trie
-
-    def find_emotes(self, text):
-        """Scan text for known emote names using a trie, returning position data."""
-        if not self._trie:
+    def find_emotes(self, text: str) -> list[dict]:
+        """Scan *text* for known emote names using the trie."""
+        trie = self._trie
+        if not trie:
             return []
         result = []
         i = 0
         n = len(text)
         while i < n:
-            node = self._trie
+            node = trie
             best_data = None
             best_end = i
             j = i

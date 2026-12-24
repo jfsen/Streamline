@@ -16,7 +16,7 @@
 
 ---
 
-Streamline is a GTK4/libadwaita application that lets you follow your favorite Twitch streamers, check their online status, and watch them in your preferred media player — **mpv**, **VLC**, or a [Streamlink](https://streamlink.github.io/)-compatible custom player — all without a web browser. It also supports browsing and playing channel VODs.
+Streamline is a GTK4/libadwaita application that lets you follow your favorite Twitch streamers, check their online status, and watch them in your preferred media player — **mpv**, **VLC**, or a [Streamlink](https://streamlink.github.io/)-compatible custom player — all without a web browser. It also supports browsing and playing channel VODs, plus discovering top categories and channels.
 
 ## Features
 
@@ -24,6 +24,7 @@ Streamline is a GTK4/libadwaita application that lets you follow your favorite T
 - **Live status** — See who's online and who's offline at a glance
 - **Stream playback** — Watch live streams via Streamlink with mpv, VLC, or any custom player
 - **VOD browser** — Browse and play past broadcasts (VODs) from followed channels
+- **Discover** — Browse top Twitch categories, search channels, and watch live streams without following them first
 - **Chat** — Place a chat window next to the stream to see how people react
 - **Quick Play** — Watch a one-off stream without following the channel
 - **Quality presets** — Choose from High, Medium, Low, or set a custom quality string
@@ -150,12 +151,23 @@ omit `sudo`.
 sudo ninja -C builddir uninstall
 ```
 
+#### Tests
+
+The pure logic (CLI parsing/exit codes, follow/unfollow service, IRC
+message parsing, emote matching, formatting, disk caches) is covered by
+standard-library `unittest` suites that need no display:
+
+```bash
+python3 -m unittest discover -s tests
+```
+
 ## Keyboard shortcuts
 
 | Shortcut              | Action             |
 | --------------------- | ------------------ |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd>  | Follow a streamer  |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd>  | Quick Play         |
+| <kbd>Ctrl</kbd>+<kbd>D</kbd>  | Discover           |
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> | Refresh stream list |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd>  | Preferences        |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd>  | Quit               |

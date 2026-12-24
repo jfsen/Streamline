@@ -8,7 +8,7 @@
   <summary>Watch Twitch streams in your local media player</summary>
   <description>
     <p
-        >Follow your favorite Twitch streamers, check their online status, and watch them in your preferred media player — mpv, VLC, or any custom player. Browse and play channel VODs, all without a web browser.</p>
+        >Follow your favorite Twitch streamers, check their online status, and watch them in your preferred media player — mpv, VLC, or any custom player. Browse and play channel VODs, and discover top categories and live channels, all without a web browser.</p>
   </description>
 
   <developer id="io.github.jfsen">
@@ -32,6 +32,24 @@
   </branding>
 
 	  <releases>
+	    <release version="5.0.0" date="2026-12-24">
+	      <description translate="no">
+	        <p
+	                >Streamline 5.0 — Discover, a rebuilt core and thumbnail polish.</p>
+	        <ul>
+	          <li
+	                    >Added Discover with top Twitch categories, channel search, category browsing and inline follow, play, chat and VOD actions</li>
+	          <li
+	                    >Reworked the codebase into focused modules with shared caching, formatting and background-task helpers</li>
+	          <li
+	                    >Added a GUI entry point split from the headless CLI and fixed desktop activation</li>
+	          <li>Restored per-card chat styling and improved emote/message handling</li>
+	          <li
+	                    >Improved thumbnail loading with disk caching, HiDPI scaling and stale live-preview refreshes</li>
+	          <li>Added headless unit tests for core and chat logic</li>
+	        </ul>
+	      </description>
+	    </release>
 	    <release version="4.4.0" date="2026-12-24">
 	      <description translate="no">
 	        <p

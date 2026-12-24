@@ -22,12 +22,13 @@
 import gettext
 import io
 import logging
-import threading
-from pathlib import Path
 
 import requests
 from gi.repository import Gio, GLib
 from PIL import Image, ImageDraw
+
+from . import paths
+from .tasks import run_in_background
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -44,88 +45,124 @@ class AutoRefresher:
         self._window = window
         self._timer_id = None
         self._retry_pending = False
+        self._fetch_in_progress = False
 
         settings = window.settings
-        settings.connect("changed::auto-refresh", self._on_setting_changed)
-        settings.connect("changed::auto-refresh-interval", self._on_setting_changed)
+        self._settings_handler_ids = [
+            settings.connect("changed::auto-refresh", self._on_setting_changed),
+            settings.connect(
+                "changed::auto-refresh-interval", self._on_setting_changed
+            ),
+        ]
 
     # ── Public ────────────────────────────────────────────────
 
     def start(self):
-        """(Re)start the timer based on current settings.  No-op when
-        auto-refresh is disabled or the Twitch API is unavailable."""
+        """(Re)start the timer based on current settings.
+
+        No-op when auto-refresh is disabled or the Twitch API is
+        unavailable.
+        """
         self._stop_timer()
         w = self._window
-        if not w.auto_refresh or not w.twitch:
+        if w is None or not w.twitch:
             return
-        interval_ms = w.auto_refresh_interval * 1000
-        self._timer_id = GLib.timeout_add(interval_ms, self._tick)
-        logger.info(
-            "Auto-refresh enabled — every %d minutes",
-            w.auto_refresh_interval // 60,
-        )
+        if not w.settings.get_boolean("auto-refresh"):
+            return
+        interval = w.settings.get_int("auto-refresh-interval")
+        self._timer_id = GLib.timeout_add(interval * 1000, self._tick)
+        logger.info("Auto-refresh enabled — every %d minutes", interval // 60)
 
     def stop(self):
-        """Stop the timer and release the reference.  Called during shutdown."""
+        """Stop the timer, disconnect settings handlers and drop the window."""
         self._stop_timer()
+        w = self._window
+        if w is not None:
+            for handler_id in self._settings_handler_ids:
+                try:
+                    if w.settings.handler_is_connected(handler_id):
+                        w.settings.disconnect(handler_id)
+                except (TypeError, ValueError):
+                    pass
+        self._settings_handler_ids = []
         self._window = None
 
     # ── GSettings callback ────────────────────────────────────
 
-    def _on_setting_changed(self, settings, key):
-        w = self._window
-        w.auto_refresh = settings.get_boolean("auto-refresh")
-        w.auto_refresh_interval = settings.get_int("auto-refresh-interval")
+    def _on_setting_changed(self, _settings, _key):
         self.start()
 
     # ── Timer ─────────────────────────────────────────────────
 
     def _stop_timer(self):
         if self._timer_id is not None:
-            GLib.source_remove(self._timer_id)
+            try:
+                GLib.source_remove(self._timer_id)
+            except Exception:
+                pass
             self._timer_id = None
 
     def _tick(self):
-        """Timer callback: refresh in background, respecting cache cooldown."""
+        """Timer callback: refresh in background, respecting the cooldown."""
         w = self._window
-        if not w.twitch:
+        if w is None or not w.twitch:
             self._timer_id = None
             return GLib.SOURCE_REMOVE
-        # Respect the 60 s cache cooldown — skip when data is still fresh.
-        _cached, seconds_until_refresh = w.twitch._load_streams_cache()
+        _, seconds_until_refresh = w.twitch.get_cached_streams()
         if seconds_until_refresh > 0:
             return GLib.SOURCE_CONTINUE
-        threading.Thread(target=self._background_refresh, daemon=True).start()
+        self._start_fetch()
         return GLib.SOURCE_CONTINUE
 
-    def _background_refresh(self):
-        """Fetch streams on a background thread."""
+    def _start_fetch(self):
+        if self._fetch_in_progress:
+            return
         w = self._window
-        assert w.twitch is not None
-        try:
-            online, offline, info = w.twitch.get_streams(w.all_streamers)
-            self._retry_pending = False
-            GLib.idle_add(self._on_complete, online, offline, info)
-        except requests.RequestException as e:
-            logger.warning("Auto-refresh failed (network): %s", e)
+        if w is None or not w.twitch:
+            return
+        self._fetch_in_progress = True
+        streamers = w.all_streamers
+        run_in_background(
+            lambda: w.twitch.get_streams(streamers),
+            on_done=self._on_complete,
+            on_error=self._on_error,
+            name="auto-refresh",
+        )
+
+    def _on_error(self, exc: BaseException):
+        self._fetch_in_progress = False
+        if isinstance(exc, requests.RequestException):
+            logger.warning("Auto-refresh failed (network): %s", exc)
             if not self._retry_pending:
                 self._retry_pending = True
                 GLib.timeout_add(15000, self._retry_refresh)
-        except Exception as e:
-            logger.warning("Auto-refresh failed: %s", e)
+        else:
+            logger.warning("Auto-refresh failed: %s", exc)
 
     def _retry_refresh(self):
         """One-shot retry after a network failure (e.g. resume from suspend)."""
         logger.debug("Retrying auto-refresh after network error")
-        threading.Thread(target=self._background_refresh, daemon=True).start()
+        self._start_fetch()
         return GLib.SOURCE_REMOVE
 
-    def _on_complete(self, online, offline, info):
+    def _on_complete(self, result):
         """Update UI silently and notify for newly-online streamers."""
+        self._fetch_in_progress = False
+        self._retry_pending = False
         w = self._window
-        new_online = [s for s in online if s not in w._last_online]
+        if w is None:
+            return
+        online, offline, info = result
+        # Only notify when a previous successful fetch gives us a baseline;
+        # otherwise the first successful refresh would announce everyone.
+        if w.has_stream_data:
+            known = {s.lower() for s in w.last_online}
+            new_online = [s for s in online if s.lower() not in known]
+        else:
+            new_online = []
         w.update_action_rows(online, offline, info)
-        w._start_avatar_downloads(online, offline)
+        w.has_stream_data = True
+        w.start_avatar_downloads(online, offline)
         if new_online:
             self._notify(new_online, info)
 
@@ -133,17 +170,14 @@ class AutoRefresher:
 
     @staticmethod
     def _circular_avatar_bytes(path):
-        """Load a JPEG avatar, apply a circular alpha mask, and return
-        the result as PNG bytes.  Twitch avatars are always square."""
+        """Load a JPEG avatar, apply a circular alpha mask, return PNG bytes."""
         img = Image.open(path).convert("RGBA")
         size = img.width
 
-        # Circular mask
         mask = Image.new("L", (size, size), 0)
         draw = ImageDraw.Draw(mask)
         draw.ellipse((0, 0, size, size), fill=255)
 
-        # Composite onto transparent canvas through mask
         result = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         result.paste(img, (0, 0), mask)
 
@@ -153,19 +187,18 @@ class AutoRefresher:
 
     def _notify(self, streamers, info):
         """Send a desktop notification for newly-online streamers."""
+        w = self._window
+        if w is None or w.twitch is None:
+            return
+        cache = w.twitch.user_cache
         if len(streamers) == 1:
             login = streamers[0]
-            display_name = (
-                self._window.twitch.user_cache.get(login, {}).get("name", login)
-            )
+            display_name = cache.get(login, {}).get("name", login)
             game = info.get(login, {}).get("game", "")
             title = _("{} is now live").format(display_name)
             body = _("Playing {}").format(game) if game else ""
         else:
-            names = []
-            for s in streamers:
-                dname = self._window.twitch.user_cache.get(s, {}).get("name", s)
-                names.append(dname)
+            names = [cache.get(s, {}).get("name", s) for s in streamers]
             title = _("{} streamers are now live").format(len(streamers))
             body = ", ".join(names)
 
@@ -173,27 +206,20 @@ class AutoRefresher:
         if body:
             notification.set_body(body)
 
-        # Include the streamer's avatar as the notification icon.
-        # Use BytesIcon (raw bytes) so the XDG desktop portal can
-        # render it even inside Flatpak.  The image is clipped to a
-        # circle in memory — the cached JPEG on disk is never touched.
+        # Include the streamer's avatar via BytesIcon so the XDG portal can
+        # render it inside Flatpak.  Clipped in memory; cache untouched.
         if len(streamers) == 1:
-            avatar_path = (
-                Path(GLib.get_user_cache_dir())
-                / "Streamline"
-                / "avatars"
-                / f"{streamers[0]}.jpg"
-            )
+            avatar_path = paths.avatar_path(streamers[0])
             if avatar_path.exists():
                 try:
                     png_bytes = self._circular_avatar_bytes(avatar_path)
                     icon = Gio.BytesIcon.new(GLib.Bytes.new(png_bytes))
                     notification.set_icon(icon)
-                except OSError:
-                    pass  # race: file deleted between exists() and read
+                except Exception:
+                    pass  # race: file deleted / unreadable
         else:
-            # Multiple streamers — show the app icon explicitly since
-            # notification daemons don't always infer it from the sender.
-            notification.set_icon(Gio.ThemedIcon.new("org.jfsen.Streamline"))
+            notification.set_icon(Gio.ThemedIcon.new(paths.APP_ID))
 
-        self._window.get_application().send_notification(None, notification)
+        application = w.get_application()
+        if application is not None:
+            application.send_notification(None, notification)

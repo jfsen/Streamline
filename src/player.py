@@ -17,11 +17,17 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Launches streams and VODs in an external player via streamlink."""
+"""Launches streams and VODs in an external player via streamlink.
+
+The command-building and executable-discovery logic is exposed as pure
+functions so the CLI and the GUI share one implementation.
+"""
+
+from __future__ import annotations
 
 import gettext
 import logging
-import os
+import shlex
 import shutil
 import subprocess
 import threading
@@ -29,17 +35,85 @@ import threading
 from gi.repository import GLib
 
 from .config import QUALITY_PRESETS
+from .paths import IS_FLATPAK, STREAMLINK_CMD
 
 _ = gettext.gettext
-
-# Detects whether the app is running inside a Flatpak sandbox.
-IS_FLATPAK = os.path.exists("/.flatpak-info")
-
-# Base command used to invoke streamlink.
-# Bundled inside the sandbox for Flatpak, from the system otherwise.
-STREAMLINK_CMD = ["streamlink"]
-
 logger = logging.getLogger(__name__)
+
+
+def resolve_quality(settings) -> str:
+    """Return the streamlink quality string from GSettings."""
+    quality_key = settings.get_string("stream-quality")
+    if quality_key == "Custom":
+        return settings.get_string("custom-quality")
+    return QUALITY_PRESETS.get(quality_key, QUALITY_PRESETS["High"])
+
+
+def find_executable(name: str, is_flatpak: bool = IS_FLATPAK) -> str | None:
+    """Find an executable on the host system (Flatpak-aware)."""
+    if is_flatpak:
+        try:
+            result = subprocess.run(
+                ["flatpak-spawn", "--host", "which", name],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if result.returncode == 0:
+                return result.stdout.strip() or None
+        except (OSError, subprocess.SubprocessError):
+            logger.debug("flatpak-spawn which failed for %s", name)
+        return None
+    return shutil.which(name)
+
+
+def find_player_executable(settings) -> str | None:
+    """Return the path to the configured media player, or None."""
+    player_type = settings.get_string("player-type")
+    if player_type == "custom":
+        path = settings.get_string("custom-player-path")
+        if not path:
+            return None
+        return find_executable(path)
+    return find_executable(player_type)
+
+
+def build_streamlink_command(
+    settings,
+    url: str,
+    *,
+    player_cmd: str,
+    is_vod: bool = False,
+    title: str | None = None,
+) -> list[str]:
+    """Build the streamlink argv for *url* using current player settings."""
+    cmd = list(STREAMLINK_CMD)
+
+    if is_vod:
+        # Enable HLS passthrough for proper seeking in VODs.
+        cmd.append("--player-passthrough=hls")
+    elif settings.get_boolean("low-latency"):
+        cmd.append("--twitch-low-latency")
+
+    quality = resolve_quality(settings)
+    title = title or url
+
+    cmd.extend(["--title", title])
+    if IS_FLATPAK:
+        # Player runs on the host, so use flatpak-spawn as the player
+        # executable and pass the real player via --player-args.
+        cmd.extend(
+            [
+                "--player",
+                "flatpak-spawn",
+                "--player-args",
+                f"--host {shlex.quote(player_cmd)}",
+            ]
+        )
+    else:
+        cmd.extend(["--player", player_cmd])
+    cmd.extend([url, quality])
+    return cmd
 
 
 class StreamPlayer:
@@ -47,181 +121,96 @@ class StreamPlayer:
 
     def __init__(self, window):
         self.window = window
-        self._executable_cache = {}
-        self._current_process = None
 
     def play_content(self, url, is_vod=False, display_name=None):
-        """Play a stream or VOD using streamlink's built-in player launching."""
+        """Play a stream or VOD in the background.
+
+        Returns True once the launch request has been queued.  Player
+        resolution, process spawning and output monitoring all happen on
+        a worker thread; user-visible errors are delivered on the main
+        loop via the window.
+        """
+        self.window.show_toast(_("Connecting..."), 1)
+        settings = self.window.settings
+        title = display_name or url
+
+        def _worker():
+            try:
+                self._launch_and_monitor(settings, url, is_vod, title)
+            except Exception:
+                logger.exception("Error in stream player thread")
+                GLib.idle_add(
+                    self.window.show_toast, _("Stream playback failed"), 3
+                )
+
         try:
-            # Quick check for player executable (cached)
-            player_cmd = self._get_player_executable()
-            if not player_cmd:
-                self._show_missing_deps_error()
-                return False
-
-            # Show initial toast message
-            self.window.show_toast(_("Connecting..."), 1)
-
-            # Build streamlink command
-            cmd = list(STREAMLINK_CMD)
-
-            # Add streamlink options based on content type
-            if is_vod:
-                # Enable HLS passthrough for proper seeking in VODs
-                cmd.append("--player-passthrough=hls")
-            else:
-                if self.window.low_latency:
-                    cmd.append("--twitch-low-latency")
-
-            # Get quality string from preset or use custom
-            if self.window.stream_quality == "Custom":
-                quality = self.window.custom_quality
-            else:
-                quality = QUALITY_PRESETS[self.window.stream_quality]
-
-            # Title: display name when available, otherwise fall back to the URL
-            if display_name:
-                title = display_name
-            else:
-                title = url
-
-            # Set title and player arguments
-            if IS_FLATPAK:
-                # Player runs on the host, so use flatpak-spawn as the
-                # player executable and pass the real player via --player-args
-                cmd.extend(
-                    [
-                        "--title",
-                        title,
-                        "--player",
-                        "flatpak-spawn",
-                        "--player-args",
-                        f"--host {player_cmd}",
-                        url,
-                        quality,
-                    ]
-                )
-            else:
-                cmd.extend(
-                    [
-                        "--title",
-                        title,
-                        "--player",
-                        player_cmd,
-                        url,
-                        quality,
-                    ]
-                )
-
-            def start_stream_thread():
-                """Handle stream process and output monitoring."""
-                try:
-                    logger.debug("Running: %s", " ".join(cmd))
-                    self._current_process = subprocess.Popen(
-                        cmd,
-                        start_new_session=True,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        text=True,
-                        bufsize=1,
-                    )
-
-                    stream_not_available = False
-
-                    for line in self._current_process.stdout:
-                        logger.debug("Streamlink: %s", line.strip())
-
-                        if "No playable streams found on this URL" in line:
-                            stream_not_available = True
-                            GLib.idle_add(
-                                self.window.show_toast, _("Stream not available"), 3
-                            )
-                        elif "Waiting for pre-roll ads to finish" in line:
-                            GLib.idle_add(
-                                self.window.show_toast,
-                                _("Waiting for ads to finish..."),
-                                3,
-                            )
-
-                    if self._current_process.poll() is not None:
-                        if self._current_process.returncode == 0:
-                            logger.info("Stream playback ended normally")
-                        else:
-                            logger.warning(
-                                "Process ended with code %s",
-                                self._current_process.returncode,
-                            )
-                        if (
-                            self._current_process.returncode != 0
-                            and not stream_not_available
-                        ):
-                            GLib.idle_add(
-                                self.window.show_toast, _("Stream playback failed"), 3
-                            )
-
-                except Exception:
-                    logger.exception("Error in stream thread")
-
-            # Start in background thread
-            thread = threading.Thread(target=start_stream_thread, daemon=True)
-            thread.start()
+            threading.Thread(
+                target=_worker, daemon=True, name="stream-player"
+            ).start()
             return True
-
         except Exception:
-            logger.exception("Error in play_content")
+            logger.exception("Error starting playback thread")
             self.window.show_toast(_("Error starting playback"), 3)
             return False
 
-    def _get_player_executable(self):
-        """Get path for selected player, validating it exists on the host."""
-        if self.window.player_type == "custom":
-            path = self.window.custom_player_path
-            if not path:
-                return None
-            return self._find_executable(path)
-        return self._find_executable(self.window.player_type)
+    def _launch_and_monitor(self, settings, url, is_vod, title):
+        player_cmd = find_player_executable(settings)
+        if not player_cmd:
+            GLib.idle_add(self._show_missing_deps_error)
+            return
 
-    def _find_executable(self, name):
-        """Find executable on the host system."""
-        if name in self._executable_cache:
-            return self._executable_cache[name]
-
-        if IS_FLATPAK:
-            return self._find_via_flatpak_spawn(name)
-        return self._find_via_which(name)
-
-    def _find_via_flatpak_spawn(self, name):
+        cmd = build_streamlink_command(
+            settings,
+            url,
+            player_cmd=player_cmd,
+            is_vod=is_vod,
+            title=title,
+        )
+        logger.debug("Running: %s", " ".join(cmd))
         try:
-            result = subprocess.run(
-                ["flatpak-spawn", "--host", "which", name],
-                capture_output=True,
+            process = subprocess.Popen(
+                cmd,
+                start_new_session=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
                 text=True,
+                bufsize=1,
             )
-            if result.returncode == 0:
-                path = result.stdout.strip()
-                self._executable_cache[name] = path
-                return path
-            else:
-                self._executable_cache.pop(name, None)
-        except subprocess.SubprocessError:
-            logger.debug("flatpak-spawn which failed for %s", name)
-            self._executable_cache.pop(name, None)
+        except OSError:
+            logger.exception("Error starting streamlink")
+            GLib.idle_add(self.window.show_toast, _("Error starting playback"), 3)
+            return
 
-        return None
+        stream_not_available = False
+        if process.stdout is not None:
+            for line in process.stdout:
+                logger.debug("Streamlink: %s", line.strip())
+                if "No playable streams found on this URL" in line:
+                    stream_not_available = True
+                    GLib.idle_add(
+                        self.window.show_toast, _("Stream not available"), 3
+                    )
+                elif "Waiting for pre-roll ads to finish" in line:
+                    GLib.idle_add(
+                        self.window.show_toast,
+                        _("Waiting for ads to finish..."),
+                        3,
+                    )
 
-    def _find_via_which(self, name):
-        path = shutil.which(name)
-        if path:
-            self._executable_cache[name] = path
-            return path
-        self._executable_cache.pop(name, None)
-        return None
+        returncode = process.wait()
+        if returncode == 0:
+            logger.info("Stream playback ended normally")
+            return
+        logger.warning("Process ended with code %s", returncode)
+        if not stream_not_available:
+            GLib.idle_add(self.window.show_toast, _("Stream playback failed"), 3)
 
     def _show_missing_deps_error(self):
-        """Show error dialog for missing dependencies."""
-        player = self.window.player_type
+        """Show error dialog for missing player dependencies (main thread)."""
+        settings = self.window.settings
+        player = settings.get_string("player-type")
         if player == "custom":
-            path = self.window.custom_player_path
+            path = settings.get_string("custom-player-path")
             if path:
                 message = _(
                     "Could not find {path} on your system.\n"
@@ -240,4 +229,5 @@ class StreamPlayer:
                 "• Ubuntu/Debian: sudo apt install {player}\n"
                 "• Fedora: sudo dnf install {player}"
             ).format(player=player)
-        self.window._show_error_dialog(_("Missing Player"), message)
+        self.window.show_error_dialog(_("Missing Player"), message)
+        return GLib.SOURCE_REMOVE

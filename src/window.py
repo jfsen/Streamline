@@ -19,25 +19,23 @@
 
 """Main window — streamer list, navigation, chat, and VOD pages."""
 
+from __future__ import annotations
+
 import gettext
 import logging
-import threading
 
 import gi
-
-_ = gettext.gettext
-import requests
-
-logger = logging.getLogger(__name__)
 
 gi.require_version("Adw", "1")
 gi.require_version("Gio", "2.0")
 gi.require_version("Gtk", "4.0")
 
+import requests
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from .api import TwitchAPI
 from .auto_refresh import AutoRefresher
+from .chat.config import ChatOptions
 from .config import (
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
@@ -47,15 +45,18 @@ from .config import (
     TWITCH_CLIENT_SECRET,
 )
 from .dialogs import StreamlineDialogs
+from .discover_page import CategoryPage, DiscoverPage
+from .paths import APP_ID
 from .player import StreamPlayer
 from .preferences import StreamlinePreferences
+from .streamers import FollowOutcome, StreamerService, parse_usernames
 from .streamer_list import StreamerRowManager
+from .tasks import run_in_background
 from .theme import ThemeManager
 from .vod_page import VODPage
 
-# ── Application identity ───────────────────────────────────
-
-APP_ID = "org.jfsen.Streamline"
+_ = gettext.gettext
+logger = logging.getLogger(__name__)
 
 
 @Gtk.Template(resource_path="/org/jfsen/Streamline/window.ui")
@@ -64,56 +65,51 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     __gtype_name__ = "StreamlineWindow"
 
-    preferences_page = Gtk.Template.Child()
     refresh_button = Gtk.Template.Child()
     online_group = Gtk.Template.Child()
     offline_group = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
     quick_play_button = Gtk.Template.Child()
+    discover_button = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        # ── Phase 1: fast setup so the window presents immediately ──
+        self.settings = Gio.Settings.new(APP_ID)
+        self.twitch: TwitchAPI | None = None
+        self._known_streamers = list(self.settings.get_strv("streamers"))
+        self._startup_complete = False
+        self._refresh_in_progress = False
 
-        # Initialize GSettings and populate attributes
-        self.settings = Gio.Settings.new("org.jfsen.Streamline")
-        self._initialize_from_config()
+        # Stored fetch data so preference changes can rebuild rows offline.
+        self.last_online: list[str] = []
+        self.last_info: dict = {}
+        self.has_stream_data = False
 
-        # Store CSS provider for theme overrides
+        # ── Settings / theme / streamer reactions ───────────
         self.theme_manager = ThemeManager(self, self.settings)
         self.theme_manager.apply()
-        self.settings.connect("changed::theme", lambda s, k: self.theme_manager.apply())
+        self._settings_handlers = [
+            self.settings.connect("changed::theme", self._on_theme_changed),
+            self.settings.connect(
+                "changed::show-profile-pictures", self._on_row_pref_changed
+            ),
+            self.settings.connect(
+                "changed::show-stream-thumbnails", self._on_row_pref_changed
+            ),
+            self.settings.connect("changed::streamers", self._on_streamers_changed),
+        ]
 
-        # React to live preference changes that affect row rendering
-        self.settings.connect(
-            "changed::show-profile-pictures", self._on_row_pref_changed
-        )
-        self.settings.connect(
-            "changed::show-stream-thumbnails", self._on_row_pref_changed
-        )
-
-        # React to streamer list changes from CLI or external tools.
-        self.settings.connect("changed::streamers", self._on_streamers_changed)
-
-        # Auto-refresh timer (reacts to its own GSettings keys internally).
+        self._streamer_service = StreamerService(self.settings)
         self._auto_refresher = AutoRefresher(self)
 
-        # Stored fetch data so preferences can rebuild rows without a network call
-        self._last_online = []
-        self._last_offline = []
-        self._last_info = {}
-
-        # Set minimum window size
+        # ── Window geometry ─────────────────────────────────
         self.set_size_request(MIN_WIDTH, MIN_HEIGHT)
-
-        # Default to a compact window
         self.set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
 
-        # Initialize dialogs manager (lightweight)
         self.dialogs = StreamlineDialogs(self)
 
-        # Create ListBoxes for online and offline streamers
+        # ── Streamer lists ──────────────────────────────────
         self.online_list = Gtk.ListBox()
         self.online_list.add_css_class("boxed-list")
         self.online_list.add_css_class("streamer-list")
@@ -124,40 +120,51 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self.offline_list.add_css_class("streamer-list")
         self.offline_list.set_selection_mode(Gtk.SelectionMode.NONE)
 
-        # Row manager (CSS loading deferred until first row is created)
-        # Must be created before adding lists to groups,
-        # because it inserts custom headers as each group's first child.
+        # Must be created before adding lists to groups, because it inserts
+        # custom headers as each group's first child.
         self.row_manager = StreamerRowManager(self)
-
         self.online_group.add(self.online_list)
         self.offline_group.add(self.offline_list)
 
-        # Initialize API-related attributes
-        self.twitch = None
-        self._startup_complete = False
-
-        # Initialize StreamPlayer (lightweight)
         self.player = StreamPlayer(self)
 
-        # Connect headerbar buttons
         self.refresh_button.connect("clicked", self.on_refresh_button_clicked)
         self.quick_play_button.connect("clicked", self.quick_play)
+        self.discover_button.connect("clicked", self.show_discover_page)
 
-        # Add navigation view
+        # ── Navigation ──────────────────────────────────────
         self.navigation_view = Adw.NavigationView()
         self.main_content = self.get_content()
         self.set_content(self.navigation_view)
 
-        # Add main page
         self.main_page = Adw.NavigationPage(
             title=_("Streamline"), child=self.main_content
         )
         self.navigation_view.add(self.main_page)
         self._preferences = None
-        self._active_chats = {}  # streamer → ChatPage or ChatWindow
+        self._active_chats: dict[str, object] = {}
 
-        # ── Phase 2: deferred heavy work — runs after the first frame paints ──
+        self.connect("close-request", self._on_close_request)
+
+        # Deferred heavy work — runs after the first frame paints.
         GLib.idle_add(self._complete_startup, priority=GLib.PRIORITY_LOW)
+
+    # ── Settings-backed properties ───────────────────────────
+
+    @property
+    def all_streamers(self) -> list[str]:
+        """Followed streamers, read from GSettings (authoritative)."""
+        return list(self.settings.get_strv("streamers"))
+
+    @property
+    def show_profile_pictures(self) -> bool:
+        return self.settings.get_boolean("show-profile-pictures")
+
+    @property
+    def show_stream_thumbnails(self) -> bool:
+        return self.settings.get_boolean("show-stream-thumbnails")
+
+    # ── Startup ──────────────────────────────────────────────
 
     def _complete_startup(self):
         """Finish initialization that can wait until the window is on screen."""
@@ -165,77 +172,30 @@ class StreamlineWindow(Adw.ApplicationWindow):
             return GLib.SOURCE_REMOVE
         self._startup_complete = True
 
-        # Initialize API — credentials come from config.py
         self._init_twitch_api()
-
-        # If API couldn't start, show streamers as offline
         if not self.twitch:
             self.update_action_rows([], self.all_streamers, {})
-
-        # Start auto-refresh timer if enabled.
         self._auto_refresher.start()
-
         return GLib.SOURCE_REMOVE
 
-    def _initialize_from_config(self):
-        """Populate window attributes from GSettings.
-
-        Credentials are sourced from config.py only.
-        """
-        self.client_id = TWITCH_CLIENT_ID
-        self.client_secret = TWITCH_CLIENT_SECRET
-        self.player_type = self.settings.get_string("player-type")
-        self.custom_player_path = self.settings.get_string("custom-player-path")
-        self.all_streamers = self.settings.get_strv("streamers")
-        self.stream_quality = self.settings.get_string("stream-quality")
-        self.custom_quality = self.settings.get_string("custom-quality")
-        self.theme = self.settings.get_string("theme")
-        self.low_latency = self.settings.get_boolean("low-latency")
-        self.chat_alternating_bg = self.settings.get_boolean(
-            "chat-alternating-background"
-        )
-        self.chat_disable_emote_animations = self.settings.get_boolean(
-            "chat-disable-emote-animations"
-        )
-        self.show_profile_pictures = self.settings.get_boolean("show-profile-pictures")
-        self.show_stream_thumbnails = self.settings.get_boolean(
-            "show-stream-thumbnails"
-        )
-        self.chat_highlight_first_msg = self.settings.get_boolean(
-            "chat-highlight-first-msg"
-        )
-        self.chat_highlight_mod = self.settings.get_boolean("chat-highlight-mod")
-        self.chat_highlight_vip = self.settings.get_boolean("chat-highlight-vip")
-        self.chat_highlight_partner = self.settings.get_boolean(
-            "chat-highlight-partner"
-        )
-        self.chat_highlight_broadcaster = self.settings.get_boolean(
-            "chat-highlight-broadcaster"
-        )
-        self.auto_refresh = self.settings.get_boolean("auto-refresh")
-        self.auto_refresh_interval = self.settings.get_int("auto-refresh-interval")
-
     def _init_twitch_api(self):
-        """Initialize the Twitch API with credentials from config.py.
-
-        Shows cached streamer data immediately so the window opens fast,
-        then fetches fresh data in a background thread.
-        """
-        if not self.client_id or not self.client_secret:
+        """Initialize the Twitch API and show cached data immediately."""
+        if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
             logger.warning("Twitch API not configured — client ID or secret missing")
             return
-
-        self.twitch = None
         try:
-            self.twitch = TwitchAPI(self.client_id, self.client_secret)
+            self.twitch = TwitchAPI(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
             logger.info("Twitch API initialized")
         except Exception:
             logger.exception("Failed to initialize Twitch API")
+            self.twitch = None
             return
 
-        # Show cached data immediately so the window opens fast
-        cached_data, _cooldown = self.twitch._load_streams_cache()
-        if cached_data:
+        self._streamer_service.api = self.twitch
+
+        cached_data, _cooldown = self.twitch.get_cached_streams()
+        if cached_data is not None:
+            self.has_stream_data = True
             self.update_action_rows(
                 list(cached_data["online"].keys()),
                 cached_data["offline"],
@@ -244,14 +204,79 @@ class StreamlineWindow(Adw.ApplicationWindow):
         else:
             self.update_action_rows([], self.all_streamers, {})
 
-        # Fetch fresh stream data in a background thread
-        threading.Thread(target=self._background_fetch_streams, daemon=True).start()
+        self._background_fetch_streams()
+
+    # ── Fetching ─────────────────────────────────────────────
+
+    def _background_fetch_streams(self):
+        api = self.twitch
+        if api is None:
+            return
+        streamers = self.all_streamers
+        run_in_background(
+            lambda: api.get_streams(streamers),
+            on_done=self._on_streams_fetched,
+            on_error=self._on_initial_fetch_error,
+            name="initial-fetch",
+        )
+
+    def _on_streams_fetched(self, result):
+        online, offline, info = result
+        self.has_stream_data = True
+        self.update_action_rows(online, offline, info)
+        self.start_avatar_downloads(online, offline)
+
+    def _on_initial_fetch_error(self, exc: BaseException):
+        logger.error("Initial stream fetch failed: %s", exc)
+        self._show_fetch_error(exc)
+
+    def on_refresh_button_clicked(self, _button=None):
+        """Refresh streamer data in a background thread."""
+        if not self.twitch:
+            self.show_toast(_("API not available"))
+            return
+        if self._refresh_in_progress:
+            return
+
+        _cached, seconds_until_refresh = self.twitch.get_cached_streams()
+        if seconds_until_refresh > 0:
+            self.show_toast(
+                _("Please wait {}s before refreshing").format(seconds_until_refresh)
+            )
+            return
+
+        self._refresh_in_progress = True
+        self.refresh_button.set_sensitive(False)
+        api = self.twitch
+        streamers = self.all_streamers
+        run_in_background(
+            lambda: api.get_streams(streamers),
+            on_done=self._on_refresh_complete,
+            on_error=self._on_refresh_error,
+            name="streams-refresh",
+        )
+
+    def _on_refresh_complete(self, result):
+        self._refresh_in_progress = False
+        self.refresh_button.set_sensitive(True)
+        self.has_stream_data = True
+        self.show_toast(_("Stream data refreshed"))
+        online, offline, info = result
+        self.update_action_rows(online, offline, info)
+        self.start_avatar_downloads(online, offline)
+
+    def _on_refresh_error(self, exc: BaseException):
+        logger.error("Stream refresh failed: %s", exc)
+        self._refresh_in_progress = False
+        self.refresh_button.set_sensitive(True)
+        if self.twitch is not None:
+            self.twitch.invalidate_streams_cache()
+        self._show_fetch_error(exc)
 
     def _show_fetch_error(self, error):
-        """Route a fetch error to the appropriate UI callback."""
+        """Show an appropriate error dialog for a fetch failure (main thread)."""
         if isinstance(error, requests.ConnectionError):
-            GLib.idle_add(
-                self._show_error_dialog,
+            self.show_error_dialog(
                 _("Connection Error"),
                 _(
                     "Could not fetch streamer data. "
@@ -259,10 +284,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
                 ),
             )
         elif isinstance(error, requests.HTTPError):
-            status = error.response.status_code if error.response else None
+            status = error.response.status_code if error.response is not None else None
             if status == 401:
-                GLib.idle_add(
-                    self._show_error_dialog,
+                self.show_error_dialog(
                     _("Authentication Error"),
                     _(
                         "API authentication failed (HTTP 401). "
@@ -270,8 +294,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
                     ),
                 )
             elif status == 429:
-                GLib.idle_add(
-                    self._show_error_dialog,
+                self.show_error_dialog(
                     _("API Rate Limit"),
                     _(
                         "API rate limit reached. "
@@ -279,116 +302,61 @@ class StreamlineWindow(Adw.ApplicationWindow):
                     ),
                 )
             else:
-                GLib.idle_add(
-                    self._show_error_dialog,
+                self.show_error_dialog(
                     _("API Error"),
                     _("HTTP error {} occurred while fetching streamer data.").format(
                         status
                     ),
                 )
         else:
-            GLib.idle_add(
-                self._show_error_dialog,
+            self.show_error_dialog(
                 _("API Error"),
                 _("Failed to fetch streamer data: {}").format(str(error)[:100]),
             )
 
-    def _background_fetch_streams(self):
-        """Fetch stream data in a background thread, then update UI on main thread."""
-        assert self.twitch is not None
-        try:
-            online, offline, info = self.twitch.get_streams(self.all_streamers)
-            GLib.idle_add(self._on_streams_fetched, online, offline, info)
-        except Exception as e:
-            logger.error("Initial stream fetch failed: %s", e)
-            self._show_fetch_error(e)
-
-    def _on_streams_fetched(self, online, offline, info):
-        """Callback from background thread: update UI with fresh stream data."""
-        self.update_action_rows(online, offline, info)
-        self._start_avatar_downloads(online, offline)
-
-    def on_refresh_button_clicked(self, button):
-        """Refresh streamer data in a background thread."""
-        if not self.twitch:
-            self.show_toast(_("API not available"))
-            return
-
-        # Check cache status: enforce cooldown
-        cached_data, seconds_until_refresh = self.twitch._load_streams_cache()
-
-        if seconds_until_refresh > 0:
-            # Data is still within cooldown, inform user how long until refresh is available
-            self.show_toast(
-                _("Please wait {}s before refreshing").format(seconds_until_refresh)
-            )
-            return
-
-        # Cache is expired, do refresh in background thread
-        self.refresh_button.set_sensitive(False)
-        threading.Thread(target=self._background_refresh, daemon=True).start()
-
-    def _background_refresh(self):
-        """Perform refresh in background thread, then update UI on main thread."""
-        assert self.twitch is not None
-        try:
-            online, offline, info = self.twitch.get_streams(self.all_streamers)
-            GLib.idle_add(self._on_refresh_complete, online, offline, info)
-        except Exception as e:
-            GLib.idle_add(self._on_refresh_error, e)
-
-    def _on_refresh_complete(self, online, offline, info):
-        """Callback from background thread: update UI with fresh stream data."""
-        self.refresh_button.set_sensitive(True)
-        self.show_toast(_("Stream data refreshed"))
-        self.update_action_rows(online, offline, info)
-        self._start_avatar_downloads(online, offline)
-
-    def _on_refresh_error(self, error):
-        """Callback from background thread: show error and re-enable refresh button."""
-        logger.error("Stream refresh failed: %s", error)
-        self.refresh_button.set_sensitive(True)
-        # Expire cache cooldown so next manual refresh attempt is not blocked
-        if self.twitch is not None:
-            self.twitch._invalidate_streams_cache()
-        self._show_fetch_error(error)
-
     # ── Row management ───────────────────────────────────────
 
     def update_action_rows(self, online_streamers, offline_streamers, streamer_info):
-        """Update the online and offline streamer lists."""
-        self._last_online = online_streamers
-        self._last_offline = offline_streamers
-        self._last_info = streamer_info
-        self.row_manager.update_rows(online_streamers, offline_streamers, streamer_info)
+        """Update the online and offline streamer lists.
 
-    def _on_row_pref_changed(self, settings, key):
-        """Live-rebuild rows when a preference affecting row rendering changes."""
-        self._initialize_from_config()
-        # Derive current lists from self.all_streamers so that any
-        # streamers added or removed since the last refresh (via GUI
-        # dialog, CLI, or import) are included in the rebuild.
-        online = [s for s in self.all_streamers if s in self._last_online]
-        offline = [s for s in self.all_streamers if s not in self._last_online]
+        Reconciles the fetched data against the current follow list so a
+        streamer added/removed while a fetch was in flight is never
+        dropped from the view.
+        """
+        current = self.all_streamers
+        current_lower = {s.lower(): s for s in current}
+        info_by_lower = {k.lower(): v for k, v in streamer_info.items()}
+        online = [s for s in online_streamers if s.lower() in current_lower]
+        online_lower = {s.lower() for s in online}
+        offline = [s for s in current if s.lower() not in online_lower]
+        info = {s: info_by_lower.get(s.lower(), {}) for s in online}
+        self.last_online = list(online)
+        self.last_info = info
+        self.row_manager.update_rows(online, offline, info)
+
+    def _on_row_pref_changed(self, _settings, _key):
+        """Rebuild rows when a preference affecting row rendering changes."""
+        current = self.all_streamers
+        online_set = {s.lower() for s in self.last_online}
+        online = [s for s in current if s.lower() in online_set]
+        offline = [s for s in current if s.lower() not in online_set]
         if online or offline:
-            self.row_manager.update_rows(online, offline, self._last_info)
-            self._start_avatar_downloads(online, offline)
+            self.row_manager.update_rows(online, offline, self.last_info)
+            self.start_avatar_downloads(online, offline)
 
-    def _start_avatar_downloads(self, online, offline):
-        """Kick off background avatar downloads for streamers that don't have
-        a cached image yet."""
-        if not getattr(self, "show_profile_pictures", True) or self.twitch is None:
+    def start_avatar_downloads(self, online, offline):
+        """Kick off background avatar downloads for uncached streamers."""
+        if not self.show_profile_pictures or self.twitch is None:
+            return
+        if not online and not offline:
             return
         self.twitch.download_avatars_background(
             online + offline, self.row_manager.set_avatar
         )
 
-    def create_row(self, streamer, info):
-        """Create an ActionRow with buttons and additional info."""
-        return self.row_manager.create_row(streamer, info)
+    # ── Browser ──────────────────────────────────────────────
 
     def open_stream_in_browser(self, streamer):
-        """Open the Twitch stream page in default browser."""
         url = f"https://twitch.tv/{streamer}"
         launcher = Gtk.UriLauncher.new(uri=url)
         launcher.launch(parent=self, callback=self._on_uri_launched)
@@ -399,163 +367,156 @@ class StreamlineWindow(Adw.ApplicationWindow):
         except GLib.Error as e:
             logger.warning("Failed to open stream in browser: %s", e)
 
-    def _show_error_dialog(self, heading, message):
-        """Show error dialog with the given heading and message."""
+    def show_error_dialog(self, heading, message):
         self.dialogs.show_error_dialog(heading, message)
 
+    # ── Follow / unfollow ────────────────────────────────────
+
     def unfollow_streamer(self, streamer):
-        """Remove a streamer from the list."""
         if streamer in self.all_streamers:
             self.dialogs.show_unfollow_dialog(streamer, self._handle_unfollow)
 
-    def _handle_unfollow(self, dialog, response, streamer):
-        """Handle unfollow action."""
-        self.all_streamers.remove(streamer)
-        self.settings.set_value("streamers", GLib.Variant("as", self.all_streamers))
-        self.save_config()
-        self.remove_streamer_row(streamer)
+    def _handle_unfollow(self, dialog, _response, streamer):
+        removed, _ = self._streamer_service.unfollow([streamer])
+        if removed:
+            logger.info("Unfollowed %s", streamer)
 
     def follow_streamer(self, *args):
-        """Show dialog to follow new streamer."""
         self.dialogs.show_follow_dialog(self._handle_follow)
 
     def _handle_follow(self, username):
-        """Handle follow dialog callback with support for multiple streamers."""
-        # Split input by commas and strip whitespace
-        usernames = [name.strip().lower() for name in username.split(",")]
-        # Remove empty strings
-        usernames = [name for name in usernames if name]
+        names = parse_usernames(username)
+        if names:
+            self.follow_usernames(names)
 
-        if not usernames:
+    def follow_usernames(self, usernames, notify=True, on_done=None):
+        """Follow *usernames*, validating against the API off the main thread.
+
+        ``on_done(outcome)`` is invoked on the main thread with a
+        ``FollowOutcome``.  When *notify* is true, a toast summarises the
+        result in the main window.
+        """
+        new, already = self._streamer_service.partition(usernames)
+        if not new:
+            self._finish_follow(FollowOutcome(already=already), notify, on_done)
             return
 
-        # Convert all existing streamers to lowercase for comparison
-        existing_streamers_lower = [s.lower() for s in self.all_streamers]
+        service = self._streamer_service
 
-        # Separate new candidates from already-followed ones
-        new_candidates = []
-        already_following = []
+        def _work():
+            return service.validate(new)
 
-        for name in usernames:
-            if name not in existing_streamers_lower:
-                new_candidates.append(name)
+        def _validated(result):
+            valid, invalid, failed = result
+            if failed:
+                outcome = FollowOutcome(
+                    already=already, invalid=invalid, api_failed=True
+                )
             else:
-                original_index = existing_streamers_lower.index(name)
-                already_following.append(self.all_streamers[original_index])
+                added = service.commit_follow(valid)
+                outcome = FollowOutcome(
+                    added=added, already=already, invalid=invalid
+                )
+            self._finish_follow(outcome, notify, on_done)
 
-        # Validate new candidates against the Twitch API before adding
-        invalid = []
-        if new_candidates and self.twitch is not None:
-            try:
-                self.twitch.get_users(new_candidates)
-            except Exception:
-                logger.debug("API validation skipped — API call failed")
-                # If API call fails, skip validation and add all candidates
-                pass
-            else:
-                invalid = [
-                    name
-                    for name in new_candidates
-                    if name not in self.twitch.user_cache
-                ]
-                new_candidates = [
-                    name for name in new_candidates if name not in invalid
-                ]
-
-        # Add valid new streamers
-        for name in new_candidates:
-            self.all_streamers.append(name)
-            self.add_offline_streamer(name)
-
-        # Start background avatar downloads for newly followed streamers
-        if new_candidates:
-            logger.info(
-                "Following %d new streamer(s): %s",
-                len(new_candidates),
-                ", ".join(new_candidates),
+        def _failed(exc):
+            logger.warning("Follow validation failed: %s", exc)
+            self._finish_follow(
+                FollowOutcome(already=already, api_failed=True), notify, on_done
             )
-            self._start_avatar_downloads([], new_candidates)
 
-        if new_candidates:
-            self.settings.set_value("streamers", GLib.Variant("as", self.all_streamers))
-            self.save_config()
+        run_in_background(_work, on_done=_validated, on_error=_failed, name="follow")
 
-        # Build a single consolidated toast.
-        # Priority: always report invalid names; only mention already-followed
-        # when it's the sole outcome (nothing added and nothing invalid).
+    def _finish_follow(self, outcome: FollowOutcome, notify: bool, on_done):
+        if on_done is not None:
+            on_done(outcome)
+        if not notify:
+            return
+        if outcome.api_failed:
+            self.show_toast(_("Could not reach the Twitch API"), 4)
+            return
+
         parts = []
-        if new_candidates:
-            if len(new_candidates) == 1:
-                parts.append(_("Added {}").format(new_candidates[0]))
+        if outcome.added:
+            if len(outcome.added) == 1:
+                parts.append(_("Added {}").format(outcome.added[0]))
             else:
-                parts.append(_("Added {} streamers").format(len(new_candidates)))
-        if invalid:
-            if len(invalid) == 1:
-                parts.append(_("'{}' is invalid").format(invalid[0]))
+                parts.append(_("Added {} streamers").format(len(outcome.added)))
+        if outcome.invalid:
+            if len(outcome.invalid) == 1:
+                parts.append(_("'{}' is invalid").format(outcome.invalid[0]))
             else:
-                parts.append(_("{} invalid names").format(len(invalid)))
-        if already_following and not parts:
-            if len(already_following) == 1:
-                parts.append(_("Already following {}").format(already_following[0]))
+                parts.append(_("{} invalid names").format(len(outcome.invalid)))
+        if outcome.already and not parts:
+            if len(outcome.already) == 1:
+                parts.append(_("Already following {}").format(outcome.already[0]))
             else:
                 parts.append(_("Already following"))
-
         if parts:
             self.show_toast(" · ".join(parts), 4)
 
+    def _on_streamers_changed(self, settings, key):
+        """Sync the UI when the streamer list changes (CLI or follow ops)."""
+        new_list = list(settings.get_strv(key))
+        old_list = self._known_streamers
+        old_map = {s.lower(): s for s in old_list}
+        new_map = {s.lower(): s for s in new_list}
+        added = [s for s in new_list if s.lower() not in old_map]
+        removed = [s for s in old_list if s.lower() not in new_map]
+        self._known_streamers = new_list
+        if not added and not removed:
+            return
+
+        for name in removed:
+            self.row_manager.remove_streamer_row(name)
+            lower = name.lower()
+            self.last_online = [
+                s for s in self.last_online if s.lower() != lower
+            ]
+            self.last_info.pop(name, None)
+            logger.info("Removed streamer (external): %s", name)
+        for name in added:
+            self.row_manager.add_new_streamer(name)
+            logger.info("Added streamer (external): %s", name)
+        if added:
+            self.start_avatar_downloads([], added)
+
+    # ── Quick play ───────────────────────────────────────────
+
     def quick_play(self, *args):
-        """Show dialog to quickly play a stream."""
         self.dialogs.show_quick_play_dialog(self._handle_quick_play)
 
     def _handle_quick_play(self, username):
-        """Handle quick play dialog callback."""
-        try:
-            self.player.play_content(f"twitch.tv/{username}", is_vod=False)
-        except Exception as e:
-            logger.debug("Quick play failed for %s: %s", username, e)
-            self.show_toast(_("Error: {}").format(str(e)), 4)
+        name = username.strip().lower()
+        if name:
+            self.player.play_content(f"twitch.tv/{name}", is_vod=False)
 
-    def save_config(self):
-        """Commit any pending GSettings changes to disk."""
-        try:
-            self.settings.apply()
-        except Exception as e:
-            logger.error("Failed to save settings: %s", e)
-            self.dialogs.show_error_dialog(
-                _("Error Saving Config"), _("Could not save configuration")
-            )
+    # ── Preferences / shortcuts ──────────────────────────────
 
     def show_preferences(self, *args):
-        """Show preferences dialog. Re-syncs cached attrs from GSettings on close,
-        since bindings in the dialog write directly to GSettings."""
         if not self._preferences:
             prefs = StreamlinePreferences(self)
             prefs.connect("closed", self._on_preferences_closed)
             self._preferences = prefs
-
         self._preferences.present(self)
 
     def _on_preferences_closed(self, dialog):
         dialog.cleanup()
         self._preferences = None
-        self._initialize_from_config()
-        self._auto_refresher.start()
 
     def show_shortcuts(self, *args):
-        """Show keyboard shortcuts dialog."""
         dialog = Adw.ShortcutsDialog()
 
-        # Application section
         app_section = Adw.ShortcutsSection(title=_("Application"))
         app_section.add(Adw.ShortcutsItem.new(_("Preferences"), "<primary>comma"))
         app_section.add(Adw.ShortcutsItem.new(_("Show Shortcuts"), "<primary>question"))
         app_section.add(Adw.ShortcutsItem.new(_("Quit"), "<primary>q"))
         dialog.add(app_section)
 
-        # Stream Management section
         stream_section = Adw.ShortcutsSection(title=_("Stream Management"))
         stream_section.add(Adw.ShortcutsItem.new(_("Follow"), "<primary>n"))
         stream_section.add(Adw.ShortcutsItem.new(_("Quick Play"), "<primary>p"))
+        stream_section.add(Adw.ShortcutsItem.new(_("Discover"), "<primary>d"))
         try:
             refresh_item = Adw.ShortcutsItem.new(_("Refresh Streams"), "<primary>r")
             refresh_item.set_property("accelerator2", "F5")
@@ -566,74 +527,146 @@ class StreamlineWindow(Adw.ApplicationWindow):
             )
             stream_section.add(Adw.ShortcutsItem.new(_("Refresh Streams"), "F5"))
         dialog.add(stream_section)
-
         dialog.present(self)
 
     def show_toast(self, text, timeout=2):
-        """Show a toast notification."""
+        """Show a toast notification on the currently visible page."""
+        visible = None
+        try:
+            visible = self.navigation_view.get_visible_page()
+        except AttributeError:
+            pass
+        if (
+            visible is not None
+            and visible is not self.main_page
+            and hasattr(visible, "show_toast")
+        ):
+            visible.show_toast(text, timeout)
+            return
         toast = Adw.Toast.new(text)
         toast.set_timeout(timeout)
         self.toast_overlay.add_toast(toast)
 
-    def _update_streams_cache(self, username, add=True):
-        """Update streams cache without modifying timestamp."""
-        if self.twitch:
-            self.twitch.update_streams_cache(username, add)
+    # ── Discover ─────────────────────────────────────────────
 
-    def _on_streamers_changed(self, settings, key):
-        """Sync the UI when the streamer list changes externally (e.g. CLI)."""
-        new_list = list(settings.get_strv(key))
-        old_set = {s.lower() for s in self.all_streamers}
-        new_set = {s.lower() for s in new_list}
+    def show_discover_page(self, *args):
+        try:
+            visible = self.navigation_view.get_visible_page()
+        except AttributeError:
+            visible = None
+        if isinstance(visible, DiscoverPage):
+            return
+        logger.info("Opening Discover page")
+        self.navigation_view.push(DiscoverPage(self, self.twitch, self.player))
 
-        added = [s for s in new_list if s.lower() not in old_set]
-        removed = [s for s in self.all_streamers if s.lower() not in new_set]
+    def show_category_page(self, game_id, game_name):
+        logger.info("Opening category page for %s", game_name)
+        self.navigation_view.push(
+            CategoryPage(self, game_id, game_name, self.twitch, self.player)
+        )
 
-        if not added and not removed:
+    def set_followed(self, login, follow, on_done=None, stream_info=None):
+        """Follow/unfollow *login* from a secondary page (no dialog)."""
+        if follow:
+            def _done(outcome):
+                if (
+                    stream_info
+                    and stream_info.get("live")
+                    and (outcome.added or outcome.already)
+                ):
+                    self._apply_known_stream_info(login, stream_info)
+                if on_done is not None:
+                    on_done(outcome)
+
+            self.follow_usernames([login], notify=False, on_done=_done)
+            return
+        outcome = FollowOutcome()
+        removed, _ = self._streamer_service.unfollow([login])
+        if removed:
+            logger.info("Unfollowed %s", login)
+        if on_done is not None:
+            on_done(outcome)
+
+    def _apply_known_stream_info(self, login, info):
+        """Place a freshly followed live streamer in the online list."""
+        current = self.all_streamers
+        matched = next(
+            (s for s in current if s.lower() == login.lower()), None
+        )
+        if matched is None:
             return
 
-        for name in removed:
-            self.remove_streamer_row(name)
-            logger.info("Removed streamer (external): %s", name)
-        for name in added:
-            self.add_offline_streamer(name)
-            logger.info("Added streamer (external): %s", name)
+        row_info = {
+            "game": info.get("game") or _("Unknown"),
+            "title": info.get("title") or "",
+            "viewers": info.get("viewers", "N/A"),
+            "started_at": info.get("started_at"),
+            "thumbnail_url": info.get("thumbnail_url", ""),
+        }
+        online = [
+            s for s in self.last_online if s.lower() != matched.lower()
+        ] + [matched]
+        info_map = {
+            s: v
+            for s, v in self.last_info.items()
+            if s.lower() != matched.lower()
+        }
+        info_map[matched] = row_info
+        self.update_action_rows(online, [], info_map)
+        self.start_avatar_downloads([matched], [])
+        if self.twitch is not None:
+            self.twitch.remember_live_stream(matched, row_info)
 
-        self.all_streamers = new_list
-        self._start_avatar_downloads([], added)
-
-    def add_offline_streamer(self, username):
-        """Add new offline streamer row."""
-        return self.row_manager.add_new_streamer(username)
-
-    def remove_streamer_row(self, username):
-        """Remove streamer row from UI."""
-        self.row_manager.remove_streamer_row(username)
+    # ── VODs ─────────────────────────────────────────────────
 
     def show_vods_page(self, streamer):
-        """Show VODs page for the given streamer."""
         logger.info("Opening VOD page for %s", streamer)
-        # Resolve display name from user cache
-        display_name = streamer
-        if self.twitch is not None:
-            user_data = self.twitch.user_cache.get(streamer, {})
-            display_name = user_data.get("name", streamer)
-        page = VODPage(self, streamer, display_name, self.twitch, self.player)
+        page = VODPage(
+            self, streamer, self._display_name(streamer), self.twitch, self.player
+        )
         self.navigation_view.push(page)
 
+    # ── Chat ─────────────────────────────────────────────────
+
+    def _display_name(self, streamer: str) -> str:
+        if self.twitch is not None:
+            return self.twitch.user_cache.get(streamer, {}).get("name", streamer)
+        return streamer
+
+    def _chat_options(self) -> ChatOptions:
+        s = self.settings
+        return ChatOptions(
+            alternating_bg=s.get_boolean("chat-alternating-background"),
+            disable_emote_animations=s.get_boolean("chat-disable-emote-animations"),
+            theme=s.get_string("theme"),
+            highlight_first_msg=s.get_boolean("chat-highlight-first-msg"),
+            highlight_mod=s.get_boolean("chat-highlight-mod"),
+            highlight_vip=s.get_boolean("chat-highlight-vip"),
+            highlight_partner=s.get_boolean("chat-highlight-partner"),
+            highlight_broadcaster=s.get_boolean("chat-highlight-broadcaster"),
+        )
+
+    def has_chat(self, streamer: str) -> bool:
+        return streamer in self._active_chats
+
+    def _present_existing_chat(self, existing) -> None:
+        if isinstance(existing, Adw.NavigationPage):
+            visible = None
+            try:
+                visible = self.navigation_view.get_visible_page()
+            except AttributeError:
+                pass
+            if existing is not visible:
+                self.navigation_view.push(existing)
+        elif hasattr(existing, "present"):
+            existing.present()
+
     def show_chat_page(self, streamer):
-        """Show chat page for the given streamer, reusing existing if open."""
+        """Show chat for *streamer*, reusing an existing chat if open."""
         existing = self._active_chats.get(streamer)
         if existing is not None:
-            if isinstance(existing, Adw.NavigationPage):
-                self.navigation_view.push(existing)
+            self._present_existing_chat(existing)
             return
-
-        # Resolve display name from user cache
-        display_name = streamer
-        if self.twitch is not None:
-            user_data = self.twitch.user_cache.get(streamer, {})
-            display_name = user_data.get("name", streamer)
 
         logger.info("Opening chat page for %s", streamer)
         from .chat.page import ChatPage
@@ -641,99 +674,85 @@ class StreamlineWindow(Adw.ApplicationWindow):
         page = ChatPage(
             self,
             streamer,
-            display_name=display_name,
-            alternating_bg=self.chat_alternating_bg,
-            disable_emote_animations=self.chat_disable_emote_animations,
-            theme=self.theme,
+            display_name=self._display_name(streamer),
+            options=self._chat_options(),
             twitch=self.twitch,
             enable_detach=True,
-            highlight_first_msg=self.chat_highlight_first_msg,
-            highlight_mod=self.chat_highlight_mod,
-            highlight_vip=self.chat_highlight_vip,
-            highlight_partner=self.chat_highlight_partner,
-            highlight_broadcaster=self.chat_highlight_broadcaster,
         )
-        page.connect(
-            "hidden",
-            lambda p, s=streamer: (
-                self._active_chats.pop(s, None)
-                if self._active_chats.get(s) is p
-                else None
-            ),
-        )
+        page.connect("hidden", self._on_chat_page_hidden, streamer)
         self._active_chats[streamer] = page
         self.navigation_view.push(page)
 
-    def show_chat_popup(self, streamer):
-        """Open chat in a separate pop-up window, reusing existing if open."""
+    def _on_chat_page_hidden(self, page, streamer):
+        if self._active_chats.get(streamer) is page:
+            del self._active_chats[streamer]
+
+    def _open_chat_window(self, streamer, overlay: bool):
         existing = self._active_chats.get(streamer)
         if existing is not None:
-            existing.present()
+            self._present_existing_chat(existing)
             return
 
-        logger.info("Opening chat popup for %s", streamer)
+        label = "overlay" if overlay else "popup"
+        logger.info("Opening chat %s for %s", label, streamer)
         from .chat.chat_window import ChatWindow
 
-        # Resolve display name from user cache
-        display_name = streamer
-        if self.twitch is not None:
-            user_data = self.twitch.user_cache.get(streamer, {})
-            display_name = user_data.get("name", streamer)
-
-        popup = ChatWindow(
+        window = ChatWindow(
             twitch=self.twitch,
             streamer=streamer,
-            display_name=display_name,
-            alternating_bg=self.chat_alternating_bg,
-            disable_emote_animations=self.chat_disable_emote_animations,
-            theme=self.theme,
+            display_name=self._display_name(streamer),
+            options=self._chat_options(),
             transient_for=self,
-            highlight_first_msg=self.chat_highlight_first_msg,
-            highlight_mod=self.chat_highlight_mod,
-            highlight_vip=self.chat_highlight_vip,
-            highlight_partner=self.chat_highlight_partner,
-            highlight_broadcaster=self.chat_highlight_broadcaster,
+            overlay=overlay,
         )
-        popup.connect(
-            "close-request",
-            lambda w, s=streamer: (self._active_chats.pop(s, None), False)[-1],
-        )
-        self._active_chats[streamer] = popup
-        popup.present()
+        window.connect("close-request", self._on_chat_window_close, streamer)
+        self._active_chats[streamer] = window
+        window.present()
+
+    def _on_chat_window_close(self, window, streamer):
+        if self._active_chats.get(streamer) is window:
+            del self._active_chats[streamer]
+        return False
+
+    def show_chat_popup(self, streamer):
+        self._open_chat_window(streamer, overlay=False)
 
     def show_chat_overlay(self, streamer):
-        """Open chat in a floating, semi-transparent overlay window."""
-        existing = self._active_chats.get(streamer)
-        if existing is not None:
-            existing.present()
-            return
+        self._open_chat_window(streamer, overlay=True)
 
-        logger.info("Opening chat overlay for %s", streamer)
-        from .chat.chat_window import ChatWindow
+    def detach_chat(self, streamer):
+        """Replace the inline chat page with a detached window."""
+        self._active_chats.pop(streamer, None)
+        self._open_chat_window(streamer, overlay=False)
+        self.navigation_view.pop()
 
-        display_name = streamer
-        if self.twitch is not None:
-            user_data = self.twitch.user_cache.get(streamer, {})
-            display_name = user_data.get("name", streamer)
+    # ── Shutdown ─────────────────────────────────────────────
 
-        overlay = ChatWindow(
-            twitch=self.twitch,
-            streamer=streamer,
-            display_name=display_name,
-            alternating_bg=self.chat_alternating_bg,
-            disable_emote_animations=self.chat_disable_emote_animations,
-            theme=self.theme,
-            transient_for=self,
-            highlight_first_msg=self.chat_highlight_first_msg,
-            highlight_mod=self.chat_highlight_mod,
-            highlight_vip=self.chat_highlight_vip,
-            highlight_partner=self.chat_highlight_partner,
-            highlight_broadcaster=self.chat_highlight_broadcaster,
-            overlay=True,
-        )
-        overlay.connect(
-            "close-request",
-            lambda w, s=streamer: (self._active_chats.pop(s, None), False)[-1],
-        )
-        self._active_chats[streamer] = overlay
-        overlay.present()
+    def _on_theme_changed(self, _settings, _key):
+        self.theme_manager.apply()
+
+    def _on_close_request(self, _window):
+        self._auto_refresher.stop()
+        self.row_manager.shutdown()
+        if self._preferences is not None:
+            try:
+                self._preferences.cleanup()
+            except Exception:
+                pass
+            self._preferences = None
+        for chat in list(self._active_chats.values()):
+            cleanup = getattr(chat, "cleanup", None)
+            if cleanup is not None:
+                try:
+                    cleanup()
+                except Exception:
+                    pass
+        self._active_chats.clear()
+        for handler_id in self._settings_handlers:
+            try:
+                if self.settings.handler_is_connected(handler_id):
+                    self.settings.disconnect(handler_id)
+            except (TypeError, ValueError):
+                pass
+        self._settings_handlers = []
+        return False

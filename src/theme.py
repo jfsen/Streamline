@@ -29,15 +29,15 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gtk
 
 from .config import THEME_KEYS
+from .paths import APP_ID
 
 logger = logging.getLogger(__name__)
 
-APP_ID = "org.jfsen.Streamline"
-
 # Map custom theme keys (everything except system/light/dark) to
 # their bundled CSS resource paths.
+_RESOURCE_PREFIX = "/" + APP_ID.replace(".", "/") + "/css"
 THEME_CSS = {
-    k: f"/{APP_ID.replace('.', '/')}/css/{k}.css"
+    k: f"{_RESOURCE_PREFIX}/{k}.css"
     for k in THEME_KEYS
     if k not in ("system", "light", "dark")
 }
@@ -57,17 +57,16 @@ class ThemeManager:
         theme = self._settings.get_string("theme")
         logger.debug("Applying theme: %s", theme)
 
-        # Remove previously applied custom theme CSS.
+        display = self._window.get_display()
         if self._provider is not None:
-            Gtk.StyleContext.remove_provider_for_display(
-                self._window.get_display(),
-                self._provider,
-            )
+            if display is not None:
+                Gtk.StyleContext.remove_provider_for_display(display, self._provider)
             self._provider = None
 
         if theme in THEME_CSS:
             self._style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-            self._provider = self._load_css(THEME_CSS[theme])
+            if display is not None:
+                self._provider = self._load_css(display, THEME_CSS[theme])
         elif theme == "light":
             self._style_manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
         elif theme == "dark":
@@ -75,11 +74,12 @@ class ThemeManager:
         else:
             self._style_manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
 
-    def _load_css(self, resource_path):
+    @staticmethod
+    def _load_css(display, resource_path):
         provider = Gtk.CssProvider()
         provider.load_from_resource(resource_path)
         Gtk.StyleContext.add_provider_for_display(
-            self._window.get_display(),
+            display,
             provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )

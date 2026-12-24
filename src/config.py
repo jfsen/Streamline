@@ -31,9 +31,12 @@ DEFAULT_HEIGHT = 700
 
 # ── Themes ──────────────────────────────────────────────────
 # Builtin themes use Adwaita palettes; custom ones use .css files
-# bundled in the GResource.  To add a new custom theme, create its
-# .css file in src/css/, add it to streamline.gresource.xml, and
-# append its base name (without .css) to _CUSTOM_THEME_FILES here.
+# bundled in the GResource.  To add a new custom theme:
+#   1. Create its .css file in src/css/
+#   2. Add it to src/streamline.gresource.xml
+#   3. Append its base name (without .css) to _CUSTOM_THEME_FILES
+# The preferences combo row is built from THEME_KEYS in code, so no
+# UI file changes are needed.
 
 _CUSTOM_THEME_FILES = ["anthracite", "justin", "oxide"]
 THEME_KEYS = ["system", "light", "dark"] + _CUSTOM_THEME_FILES
@@ -51,27 +54,22 @@ QUALITY_PRESETS = {
 }
 
 # ── Twitch API ──────────────────────────────────────────────
-# Credentials — provide them via environment variables, a local
-# config file, or by editing the defaults directly.
-#
-# Priority (first wins):
-#   1. Hardcoded values below
-#   2. STREAMLINE_TWITCH_CLIENT_ID / STREAMLINE_TWITCH_CLIENT_SECRET env vars
-#   3. credentials.py file (source builds — copy from credentials.example.py)
-#
-# If nothing is set the API is simply skipped and cached data
-# is still shown.
+# Credentials are resolved at import time, in this order:
+#   1. STREAMLINE_TWITCH_CLIENT_ID / STREAMLINE_TWITCH_CLIENT_SECRET
+#      environment variables
+#   2. src/credentials.py (local, gitignored — copy from
+#      credentials.example.py)
+#   3. empty defaults below
+# If nothing is set the API is skipped and cached data is still shown.
 
 TWITCH_CLIENT_ID = ""
 TWITCH_CLIENT_SECRET = ""
 
-# 1. Environment variables (works for Flatpak, CI, Builder run config).
 if not TWITCH_CLIENT_ID:
     TWITCH_CLIENT_ID = os.environ.get("STREAMLINE_TWITCH_CLIENT_ID", "")
 if not TWITCH_CLIENT_SECRET:
     TWITCH_CLIENT_SECRET = os.environ.get("STREAMLINE_TWITCH_CLIENT_SECRET", "")
 
-# 2. Local config file (source builds).
 if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
     try:
         from .credentials import (  # type: ignore[import-untyped]
@@ -99,10 +97,23 @@ STREAMS_CACHE_COOLDOWN = 60
 VOD_FETCH_LIMIT = 100
 VOD_CACHE_TTL = 3600  # 1 hour
 VOD_REFRESH_COOLDOWN = 60
+THUMBNAIL_HEIGHT = 120
+THUMBNAIL_ICON_SIZE = 48
 
-# ── Rows ────────────────────────────────────────────────────
-# Streamer-list row UI timing (milliseconds).
+# ── Discover ───────────────────────────────────────────────
+
+DISCOVER_PAGE_SIZE = 20
+SEARCH_DEBOUNCE_MS = 350
+DISCOVER_TOP_GAMES_TTL = 600  # top categories change slowly
+DISCOVER_STREAMS_TTL = 60  # reuse a category's first page briefly
+DISCOVER_SEARCH_TTL = 60  # reuse recent search pages briefly
+
+# ── Streamer rows ───────────────────────────────────────────
+# Row UI timing (milliseconds) and image sizes (pixels).
 
 ROW_HIGHLIGHT_MS = 10000  # just-went-online static highlight duration
 PILL_SHOW_MS = 10000  # online-change pill static display duration
 PILL_FADE_MS = 2000  # fade-out animation duration (shared by highlight and pill)
+ROW_AVATAR_SIZE = 48  # avatar play button in standard rows
+CARD_AVATAR_SIZE = 44  # avatar play button in stream cards
+STREAM_THUMBNAIL_STALE_SECONDS = 300  # refresh cached live previews after 5 min

@@ -35,6 +35,15 @@
                                                 >Quick Play</property>
                       </object>
                     </child>
+                    <child>
+                      <object class="GtkButton" id="discover_button">
+                        <property name="icon-name">system-search-symbolic</property>
+                        <property
+                                                    name="tooltip-text"
+                                                    translatable="yes"
+                                                >Discover</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
                 <child type="end">
@@ -70,7 +79,7 @@
                 <property name="hexpand">True</property>
                 <property name="vexpand">True</property>
                 <child>
-                  <object class="AdwPreferencesPage" id="preferences_page">
+                  <object class="AdwPreferencesPage">
                     <child>
                       <object class="AdwPreferencesGroup" id="online_group" />
                     </child>
@@ -88,6 +97,10 @@
   </template>
   <menu id="primary_menu">
     <section>
+      <item>
+        <attribute name="label" translatable="yes">_Discover</attribute>
+        <attribute name="action">app.discover</attribute>
+      </item>
       <item>
         <attribute name="label" translatable="yes">_Preferences</attribute>
         <attribute name="action">app.preferences</attribute>
