@@ -32,6 +32,24 @@
   </branding>
 
 	  <releases>
+	    <release version="4.4.0" date="2026-12-24">
+	      <description translate="no">
+	        <p
+	                >Streamline 4.4 — updated GNOME runtime and thumbnail improvements.</p>
+	        <ul>
+	          <li>Updated to the GNOME 51 runtime</li>
+	          <li
+	                    >Replaced deprecated Gtk.show_uri with Gtk.UriLauncher for opening streams and VODs in the browser</li>
+	          <li
+	                    >Added batched stream thumbnail loading with a crossfade transition</li>
+	          <li
+	                    >Player window title now includes the streamer&apos;s display name</li>
+	          <li
+	                    >Preferences now disconnect GSettings handlers when closed</li>
+	          <li>Reduced log noise from live and offline stream refreshes</li>
+	        </ul>
+	      </description>
+	    </release>
 	    <release version="4.3.0" date="2026-07-15">
 	      <description translate="no">
 	        <p
