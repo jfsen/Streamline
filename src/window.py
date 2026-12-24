@@ -390,7 +390,14 @@ class StreamlineWindow(Adw.ApplicationWindow):
     def open_stream_in_browser(self, streamer):
         """Open the Twitch stream page in default browser."""
         url = f"https://twitch.tv/{streamer}"
-        Gtk.show_uri(parent=self, uri=url, timestamp=0)
+        launcher = Gtk.UriLauncher.new(uri=url)
+        launcher.launch(parent=self, callback=self._on_uri_launched)
+
+    def _on_uri_launched(self, launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as e:
+            logger.warning("Failed to open stream in browser: %s", e)
 
     def _show_error_dialog(self, heading, message):
         """Show error dialog with the given heading and message."""

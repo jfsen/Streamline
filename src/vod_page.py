@@ -537,4 +537,11 @@ class VODPage(Adw.NavigationPage):
         """Open VOD in web browser."""
         # Get the top-level window
         root = self.get_root()
-        Gtk.show_uri(parent=root, uri=vod["url"], timestamp=0)
+        launcher = Gtk.UriLauncher.new(uri=vod["url"])
+        launcher.launch(parent=root, callback=self._on_uri_launched)
+
+    def _on_uri_launched(self, launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as e:
+            logger.warning("Failed to open VOD in browser: %s", e)
