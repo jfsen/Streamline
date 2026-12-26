@@ -34,7 +34,7 @@ import threading
 
 from gi.repository import GLib
 
-from .config import QUALITY_PRESETS
+from .config import PLAYER_DISCOVERY_TIMEOUT_SECONDS, QUALITY_PRESETS
 from .paths import IS_FLATPAK, STREAMLINK_CMD
 
 _ = gettext.gettext
@@ -57,7 +57,7 @@ def find_executable(name: str, is_flatpak: bool = IS_FLATPAK) -> str | None:
                 ["flatpak-spawn", "--host", "which", name],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=PLAYER_DISCOVERY_TIMEOUT_SECONDS,
             )
             if result.returncode == 0:
                 return result.stdout.strip() or None

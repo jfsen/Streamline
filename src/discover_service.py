@@ -29,10 +29,12 @@ from time import time
 from . import paths
 from .cache import JsonTtlCache, MemoryTtlCache, clear_directory
 from .config import (
+    DISCOVER_CACHE_MAX_AGE_SECONDS,
+    DISCOVER_CATEGORY_STREAMS_TTL_SECONDS,
     DISCOVER_PAGE_SIZE,
-    DISCOVER_SEARCH_TTL,
-    DISCOVER_STREAMS_TTL,
-    DISCOVER_TOP_GAMES_TTL,
+    DISCOVER_SEARCH_CACHE_ENTRIES,
+    DISCOVER_SEARCH_TTL_SECONDS,
+    DISCOVER_TOP_GAMES_TTL_SECONDS,
 )
 
 logger = logging.getLogger(__name__)
@@ -51,9 +53,12 @@ class DiscoverService:
         self._lock = threading.RLock()
         self._dir = Path(cache_dir) if cache_dir is not None else paths.discover_dir()
         self._top_games = JsonTtlCache(
-            self._dir / "top_games.json", DISCOVER_TOP_GAMES_TTL
+            self._dir / "top_games.json", DISCOVER_TOP_GAMES_TTL_SECONDS
         )
-        self._search = MemoryTtlCache(DISCOVER_SEARCH_TTL, max_entries=32)
+        self._search = MemoryTtlCache(
+            DISCOVER_SEARCH_TTL_SECONDS,
+            max_entries=DISCOVER_SEARCH_CACHE_ENTRIES,
+        )
         self._category_caches: dict[str, JsonTtlCache] = {}
 
     @property
@@ -139,7 +144,7 @@ class DiscoverService:
             if cache is None:
                 cache = JsonTtlCache(
                     self._dir / "categories" / f"{name}.json",
-                    DISCOVER_STREAMS_TTL,
+                    DISCOVER_CATEGORY_STREAMS_TTL_SECONDS,
                 )
                 self._category_caches[name] = cache
             return cache
@@ -200,7 +205,9 @@ class DiscoverService:
         with self._lock:
             self._category_caches.clear()
 
-    def prune(self, max_age_seconds: float = 7 * 24 * 3600) -> int:
+    def prune(
+        self, max_age_seconds: float = DISCOVER_CACHE_MAX_AGE_SECONDS
+    ) -> int:
         """Delete stale Discover JSON cache files."""
         if not self._dir.exists():
             return 0

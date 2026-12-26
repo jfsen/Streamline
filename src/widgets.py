@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from gi.repository import Gtk
 
-from .config import THUMBNAIL_HEIGHT, THUMBNAIL_ICON_SIZE
+from .config import THUMBNAIL_DISPLAY_HEIGHT, THUMBNAIL_FALLBACK_ICON_SIZE
 from .image_cache import image_cache
 
 THUMBNAIL_ICON = "camera-video-symbolic"
@@ -45,7 +45,7 @@ def ensure_app_css(display) -> None:
 
 def build_thumbnail_fallback(
     icon_name: str = THUMBNAIL_ICON,
-    icon_size: int = THUMBNAIL_ICON_SIZE,
+    icon_size: int = THUMBNAIL_FALLBACK_ICON_SIZE,
 ) -> Gtk.Widget:
     """Placeholder shown while a thumbnail is missing or loading."""
     box = Gtk.Box()
@@ -79,7 +79,9 @@ def build_thumbnail_image(path) -> Gtk.Picture:
     return picture
 
 
-def configure_thumbnail_area(widget: Gtk.Widget, height: int = THUMBNAIL_HEIGHT) -> Gtk.Widget:
+def configure_thumbnail_area(
+    widget: Gtk.Widget, height: int = THUMBNAIL_DISPLAY_HEIGHT
+) -> Gtk.Widget:
     """Apply the shared sizing and thumbnail CSS class to *widget*."""
     widget.set_hexpand(True)
     widget.set_size_request(-1, height)

@@ -39,6 +39,13 @@ from gi.repository import Gdk, GdkPixbuf, GLib
 
 from . import paths
 from .cache import write_bytes_atomic
+from .config import (
+    IMAGE_CACHE_MAX_AGE_SECONDS,
+    IMAGE_CACHE_MAX_BYTES,
+    IMAGE_CACHE_MAX_WORKERS,
+    IMAGE_CACHE_TEXTURE_ENTRIES,
+    IMAGE_DOWNLOAD_TIMEOUT_SECONDS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +144,11 @@ class _WorkerPool:
 class ImageCache:
     """Shared URL-keyed image cache with bounded downloads and textures."""
 
-    def __init__(self, max_workers: int = 4, texture_entries: int = 128):
+    def __init__(
+        self,
+        max_workers: int = IMAGE_CACHE_MAX_WORKERS,
+        texture_entries: int = IMAGE_CACHE_TEXTURE_ENTRIES,
+    ):
         self._pool = _WorkerPool(max_workers)
         self._texture_entries = max(1, int(texture_entries))
         self._textures: OrderedDict[tuple, Gdk.Texture] = OrderedDict()
@@ -158,7 +169,8 @@ class ImageCache:
     ) -> bool:
         try:
             response = requests.get(
-                resolved_url(url, width, height), timeout=10
+                resolved_url(url, width, height),
+                timeout=IMAGE_DOWNLOAD_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
             return write_bytes_atomic(path, response.content)
@@ -266,8 +278,8 @@ class ImageCache:
     def prune(
         self,
         *,
-        max_bytes: int = 64 * 1024 * 1024,
-        max_age_seconds: float | None = 30 * 24 * 3600,
+        max_bytes: int = IMAGE_CACHE_MAX_BYTES,
+        max_age_seconds: float | None = IMAGE_CACHE_MAX_AGE_SECONDS,
     ) -> int:
         """Delete stale or least-recently-used cached images."""
         directory = paths.images_dir()

@@ -17,12 +17,17 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Centralised tunables for the Streamline application."""
+"""Centralised application-level tunables for Streamline.
+
+Durations are seconds unless the name ends in ``_MS`` (milliseconds).
+Pixel sizes are logical pixels.  Chat-specific tunables live in
+``src/chat/config.py``.
+"""
 
 import os
 
 # ── Window ──────────────────────────────────────────────────
-# Default geometry of the main window.
+# Main window geometry in logical pixels.
 
 MIN_WIDTH = 320
 MIN_HEIGHT = 400
@@ -41,17 +46,17 @@ DEFAULT_HEIGHT = 700
 _CUSTOM_THEME_FILES = ["anthracite", "justin", "oxide"]
 THEME_KEYS = ["system", "light", "dark"] + _CUSTOM_THEME_FILES
 
-# ── Player ──────────────────────────────────────────────────
-# Media player backend selection and streamlink quality presets.
+# ── Player and playback ─────────────────────────────────────
+# Media player backends, stream quality presets and probe timeout.
 
 PLAYER_KEYS = ["mpv", "vlc", "custom"]
 QUALITY_KEYS = ["High", "Medium", "Low", "Custom"]
-AUTO_REFRESH_KEYS = [180, 300, 600, 900]  # seconds
 QUALITY_PRESETS = {
     "High": "1080p60,1080p,720p60,720p,best",
     "Medium": "720p,720p60,480p,best",
     "Low": "480p,360p,worst",
 }
+PLAYER_DISCOVERY_TIMEOUT_SECONDS = 5  # flatpak-spawn host lookup timeout
 
 # ── Twitch API ──────────────────────────────────────────────
 # Credentials are resolved at import time, in this order:
@@ -86,34 +91,66 @@ if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
     except ImportError:
         pass
 
-TWITCH_TOKEN_TIMEOUT = 10
-TWITCH_STREAMS_TIMEOUT = 30
-TWITCH_USERS_TIMEOUT = 10
-TWITCH_VODS_TIMEOUT = 15
-STREAMS_CACHE_COOLDOWN = 60
+TWITCH_TOKEN_TIMEOUT_SECONDS = 10
+TWITCH_STREAMS_TIMEOUT_SECONDS = 30
+TWITCH_USERS_TIMEOUT_SECONDS = 10
+TWITCH_VODS_TIMEOUT_SECONDS = 15
+TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS = 3600
+TWITCH_USERS_BATCH_SIZE = 100  # Helix maximum per /users request
+
+# ── Caching and refresh ─────────────────────────────────────
+# Allowed auto-refresh intervals, retry delay and cache lifetimes.
+
+AUTO_REFRESH_INTERVAL_CHOICES_SECONDS = [180, 300, 600, 900]
+AUTO_REFRESH_RETRY_DELAY_MS = 15000
+STREAMS_CACHE_COOLDOWN_SECONDS = 60
+
+# Shared image cache.
+IMAGE_DOWNLOAD_TIMEOUT_SECONDS = 10
+IMAGE_CACHE_MAX_WORKERS = 4
+IMAGE_CACHE_TEXTURE_ENTRIES = 128
+IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024
+IMAGE_CACHE_MAX_AGE_SECONDS = 30 * 24 * 3600
+
+# ── Images and thumbnails ───────────────────────────────────
+# Fetch sizes are source request sizes; display sizes are logical pixels.
+
+AVATAR_FETCH_SIZE = 96  # square source request
+STREAM_THUMBNAIL_FETCH_WIDTH = 640
+STREAM_THUMBNAIL_FETCH_HEIGHT = 360
+THUMBNAIL_DISPLAY_HEIGHT = 120
+THUMBNAIL_FALLBACK_ICON_SIZE = 48
+STREAM_THUMBNAIL_STALE_SECONDS = 300  # refresh cached live previews after 5 min
+STREAM_THUMBNAIL_CROSSFADE_MS = 400
 
 # ── VODs ───────────────────────────────────────────────────
 
-VOD_FETCH_LIMIT = 100
-VOD_CACHE_TTL = 3600  # 1 hour
-VOD_REFRESH_COOLDOWN = 60
-THUMBNAIL_HEIGHT = 120
-THUMBNAIL_ICON_SIZE = 48
+VOD_FETCH_LIMIT = 100  # Helix maximum per VOD request
+VOD_PAGE_SIZE = 10  # rows shown per batch
+VOD_CACHE_TTL_SECONDS = 3600  # 1 hour
+VOD_REFRESH_COOLDOWN_SECONDS = 60
 
 # ── Discover ───────────────────────────────────────────────
 
 DISCOVER_PAGE_SIZE = 20
 SEARCH_DEBOUNCE_MS = 350
-DISCOVER_TOP_GAMES_TTL = 600  # top categories change slowly
-DISCOVER_STREAMS_TTL = 60  # reuse a category's first page briefly
-DISCOVER_SEARCH_TTL = 60  # reuse recent search pages briefly
+DISCOVER_SEARCH_CACHE_ENTRIES = 32
+DISCOVER_TOP_GAMES_TTL_SECONDS = 600  # top categories change slowly
+DISCOVER_CATEGORY_STREAMS_TTL_SECONDS = 60  # first page reuse
+DISCOVER_SEARCH_TTL_SECONDS = 60  # recent search pages reuse
+DISCOVER_CACHE_MAX_AGE_SECONDS = 7 * 24 * 3600
+DISCOVER_AVATAR_SIZE = 48  # search-result avatar diameter
+CATEGORY_ART_WIDTH = 54
+CATEGORY_ART_HEIGHT = 72
+CATEGORY_ART_FETCH_WIDTH = 108
+CATEGORY_ART_FETCH_HEIGHT = 144
+CATEGORY_ART_FALLBACK_ICON_SIZE = 24
 
 # ── Streamer rows ───────────────────────────────────────────
-# Row UI timing (milliseconds) and image sizes (pixels).
+# Row UI timing (milliseconds) and avatar sizes (pixels).
 
 ROW_HIGHLIGHT_MS = 10000  # just-went-online static highlight duration
 PILL_SHOW_MS = 10000  # online-change pill static display duration
 PILL_FADE_MS = 2000  # fade-out animation duration (shared by highlight and pill)
 ROW_AVATAR_SIZE = 48  # avatar play button in standard rows
 CARD_AVATAR_SIZE = 44  # avatar play button in stream cards
-STREAM_THUMBNAIL_STALE_SECONDS = 300  # refresh cached live previews after 5 min

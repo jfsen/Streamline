@@ -36,13 +36,17 @@ from pathlib import Path
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from .config import (
+    AVATAR_FETCH_SIZE,
     CARD_AVATAR_SIZE,
     PILL_FADE_MS,
     PILL_SHOW_MS,
     ROW_AVATAR_SIZE,
     ROW_HIGHLIGHT_MS,
+    STREAM_THUMBNAIL_CROSSFADE_MS,
+    STREAM_THUMBNAIL_FETCH_HEIGHT,
+    STREAM_THUMBNAIL_FETCH_WIDTH,
     STREAM_THUMBNAIL_STALE_SECONDS,
-    THUMBNAIL_HEIGHT,
+    THUMBNAIL_DISPLAY_HEIGHT,
 )
 from .formatting import calculate_uptime
 from .image_cache import image_cache
@@ -159,7 +163,9 @@ class StreamerRowManager:
         url = twitch.user_cache.get(streamer, {}).get("profile_image_url", "")
         if not url:
             return None
-        path = image_cache.path_for(url, 96, 96)
+        path = image_cache.path_for(
+            url, AVATAR_FETCH_SIZE, AVATAR_FETCH_SIZE
+        )
         return str(path) if path.exists() else None
 
     def _add_timeout(self, ms: int, callback, *args) -> int:
@@ -359,22 +365,28 @@ class StreamerRowManager:
         # ── Thumbnail ───────────────────────────────────────
         thumb_url = info.get("thumbnail_url", "")
         thumb_path = (
-            image_cache.path_for(thumb_url, 640, 360) if thumb_url else None
+            image_cache.path_for(
+                thumb_url,
+                STREAM_THUMBNAIL_FETCH_WIDTH,
+                STREAM_THUMBNAIL_FETCH_HEIGHT,
+            )
+            if thumb_url
+            else None
         )
         if thumb_path is not None and thumb_path.exists():
             old_page = configure_thumbnail_area(
-                build_thumbnail_image(thumb_path), THUMBNAIL_HEIGHT
+                build_thumbnail_image(thumb_path), THUMBNAIL_DISPLAY_HEIGHT
             )
         else:
             old_page = configure_thumbnail_area(
-                build_thumbnail_fallback(), THUMBNAIL_HEIGHT
+                build_thumbnail_fallback(), THUMBNAIL_DISPLAY_HEIGHT
             )
 
         stack = Gtk.Stack()
         stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        stack.set_transition_duration(400)
+        stack.set_transition_duration(STREAM_THUMBNAIL_CROSSFADE_MS)
         stack.set_hexpand(True)
-        stack.set_size_request(-1, THUMBNAIL_HEIGHT)
+        stack.set_size_request(-1, THUMBNAIL_DISPLAY_HEIGHT)
         stack.add_css_class("thumbnail-stack")
         stack.add_named(old_page, "placeholder")
         stack.set_visible_child_name("placeholder")
@@ -528,7 +540,11 @@ class StreamerRowManager:
         thumb_url = info.get("thumbnail_url", "")
         if not thumb_url:
             return True
-        thumb = image_cache.path_for(thumb_url, 640, 360)
+        thumb = image_cache.path_for(
+            thumb_url,
+            STREAM_THUMBNAIL_FETCH_WIDTH,
+            STREAM_THUMBNAIL_FETCH_HEIGHT,
+        )
         return not image_cache.is_fresh(thumb, STREAM_THUMBNAIL_STALE_SECONDS)
 
     def _start_thumbnail_download(self, entry: _RowEntry, info: dict) -> None:
@@ -546,7 +562,12 @@ class StreamerRowManager:
         def _done(result, stack=stack, batch=batch):
             self._on_thumbnail_downloaded(stack, result, batch)
 
-        image_cache.request(thumb_url, 640, 360, _done)
+        image_cache.request(
+            thumb_url,
+            STREAM_THUMBNAIL_FETCH_WIDTH,
+            STREAM_THUMBNAIL_FETCH_HEIGHT,
+            _done,
+        )
 
     def _on_thumbnail_downloaded(
         self, stack, path, batch: _ThumbnailBatch
@@ -568,7 +589,7 @@ class StreamerRowManager:
         for stack, path in batch.results:
             try:
                 new_pic = configure_thumbnail_area(
-                    build_thumbnail_image(path), THUMBNAIL_HEIGHT
+                    build_thumbnail_image(path), THUMBNAIL_DISPLAY_HEIGHT
                 )
             except Exception:
                 continue

@@ -22,7 +22,12 @@ import logging
 
 from gi.repository import Adw, Gio, Gtk
 
-from .config import AUTO_REFRESH_KEYS, PLAYER_KEYS, QUALITY_KEYS, THEME_KEYS
+from .config import (
+    AUTO_REFRESH_INTERVAL_CHOICES_SECONDS,
+    PLAYER_KEYS,
+    QUALITY_KEYS,
+    THEME_KEYS,
+)
 from .streamers import parse_usernames
 
 _ = gettext.gettext
@@ -99,7 +104,10 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         )
         self.auto_refresh_interval_row.set_model(
             Gtk.StringList.new(
-                [_("{} minutes").format(k // 60) for k in AUTO_REFRESH_KEYS]
+                [
+                    _("{} minutes").format(k // 60)
+                    for k in AUTO_REFRESH_INTERVAL_CHOICES_SECONDS
+                ]
             )
         )
 
@@ -160,11 +168,11 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             settings,
         )
         try:
-            idx = AUTO_REFRESH_KEYS.index(
+            idx = AUTO_REFRESH_INTERVAL_CHOICES_SECONDS.index(
                 settings.get_int("auto-refresh-interval")
             )
         except ValueError:
-            idx = len(AUTO_REFRESH_KEYS) - 1
+            idx = len(AUTO_REFRESH_INTERVAL_CHOICES_SECONDS) - 1
         self.auto_refresh_interval_row.set_selected(idx)
 
         # ── Conditional visibility ──
@@ -211,8 +219,11 @@ class StreamlinePreferences(Adw.PreferencesDialog):
     @staticmethod
     def _on_interval_changed(row, _pspec, settings):
         idx = row.get_selected()
-        if 0 <= idx < len(AUTO_REFRESH_KEYS):
-            settings.set_int("auto-refresh-interval", AUTO_REFRESH_KEYS[idx])
+        if 0 <= idx < len(AUTO_REFRESH_INTERVAL_CHOICES_SECONDS):
+            settings.set_int(
+                "auto-refresh-interval",
+                AUTO_REFRESH_INTERVAL_CHOICES_SECONDS[idx],
+            )
 
     def _sync_visibility(self, settings, _key):
         self.custom_player_row.set_visible(

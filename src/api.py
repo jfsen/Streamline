@@ -36,11 +36,14 @@ import requests
 from gi.repository import GLib
 
 from .config import (
+    AVATAR_FETCH_SIZE,
     DISCOVER_PAGE_SIZE,
-    TWITCH_STREAMS_TIMEOUT,
-    TWITCH_TOKEN_TIMEOUT,
-    TWITCH_USERS_TIMEOUT,
-    TWITCH_VODS_TIMEOUT,
+    TWITCH_STREAMS_TIMEOUT_SECONDS,
+    TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS,
+    TWITCH_TOKEN_TIMEOUT_SECONDS,
+    TWITCH_USERS_BATCH_SIZE,
+    TWITCH_USERS_TIMEOUT_SECONDS,
+    TWITCH_VODS_TIMEOUT_SECONDS,
     VOD_FETCH_LIMIT,
 )
 from .image_cache import image_cache
@@ -85,12 +88,16 @@ class TwitchAPI:
             "grant_type": "client_credentials",
         }
         try:
-            response = requests.post(url, params=params, timeout=TWITCH_TOKEN_TIMEOUT)
+            response = requests.post(
+                url, params=params, timeout=TWITCH_TOKEN_TIMEOUT_SECONDS
+            )
             response.raise_for_status()
             data = response.json()
             with self._token_lock:
                 self.access_token = data["access_token"]
-                expires_in = data.get("expires_in", 3600)
+                expires_in = data.get(
+                    "expires_in", TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS
+                )
                 self.token_expires_at = datetime.now(timezone.utc) + timedelta(
                     seconds=expires_in
                 )
@@ -183,7 +190,9 @@ class TwitchAPI:
             url = cache.get(login, {}).get("profile_image_url", "")
             if not url:
                 continue
-            path = image_cache.path_for(url, 96, 96)
+            path = image_cache.path_for(
+                url, AVATAR_FETCH_SIZE, AVATAR_FETCH_SIZE
+            )
             if path.exists():
                 GLib.idle_add(on_done, login, str(path))
                 continue
@@ -192,7 +201,9 @@ class TwitchAPI:
                 if result is not None:
                     on_done(login, str(result))
 
-            image_cache.request(url, 96, 96, _done)
+            image_cache.request(
+                url, AVATAR_FETCH_SIZE, AVATAR_FETCH_SIZE, _done
+            )
 
     # ── Streams cache access ─────────────────────────────────
 
@@ -248,15 +259,17 @@ class TwitchAPI:
             online_set: set[str] = set()
 
             try:
-                for i in range(0, len(usernames), 100):
-                    batch = usernames[i : i + 100]
+                for i in range(0, len(usernames), TWITCH_USERS_BATCH_SIZE):
+                    batch = usernames[
+                        i : i + TWITCH_USERS_BATCH_SIZE
+                    ]
                     if not batch:
                         continue
                     response = self._request_with_auth(
                         "GET",
                         f"{TWITCH_API_BASE}/streams",
                         params=[("user_login", login) for login in batch],
-                        timeout=TWITCH_STREAMS_TIMEOUT,
+                        timeout=TWITCH_STREAMS_TIMEOUT_SECONDS,
                     )
                     data = response.json()
                     user_updates = {}
@@ -334,7 +347,7 @@ class TwitchAPI:
                     "GET",
                     f"{TWITCH_API_BASE}/search/channels",
                     params=params,
-                    timeout=TWITCH_USERS_TIMEOUT,
+                    timeout=TWITCH_USERS_TIMEOUT_SECONDS,
                 )
                 data = response.json()
             except requests.exceptions.RequestException as e:
@@ -378,7 +391,7 @@ class TwitchAPI:
                     "GET",
                     f"{TWITCH_API_BASE}/games/top",
                     params={"first": limit},
-                    timeout=TWITCH_USERS_TIMEOUT,
+                    timeout=TWITCH_USERS_TIMEOUT_SECONDS,
                 )
                 data = response.json()
             except requests.exceptions.RequestException as e:
@@ -414,7 +427,7 @@ class TwitchAPI:
                     "GET",
                     f"{TWITCH_API_BASE}/streams",
                     params=params,
-                    timeout=TWITCH_STREAMS_TIMEOUT,
+                    timeout=TWITCH_STREAMS_TIMEOUT_SECONDS,
                 )
                 data = response.json()
             except requests.exceptions.RequestException as e:
@@ -468,13 +481,15 @@ class TwitchAPI:
                 return
 
             try:
-                for i in range(0, len(uncached), 100):
-                    batch = uncached[i : i + 100]
+                for i in range(0, len(uncached), TWITCH_USERS_BATCH_SIZE):
+                    batch = uncached[
+                        i : i + TWITCH_USERS_BATCH_SIZE
+                    ]
                     response = self._request_with_auth(
                         "GET",
                         f"{TWITCH_API_BASE}/users",
                         params=[("login", login) for login in batch],
-                        timeout=TWITCH_USERS_TIMEOUT,
+                        timeout=TWITCH_USERS_TIMEOUT_SECONDS,
                     )
                     users = response.json().get("data", [])
                     updates = {
@@ -516,7 +531,7 @@ class TwitchAPI:
                         "first": limit,
                         "type": "archive",
                     },
-                    timeout=TWITCH_VODS_TIMEOUT,
+                    timeout=TWITCH_VODS_TIMEOUT_SECONDS,
                 )
                 vods = response.json().get("data", [])
             except requests.exceptions.RequestException as e:

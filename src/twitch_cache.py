@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 
 from . import paths
 from .cache import CACHE_SCHEMA_VERSION, JsonFile
-from .config import STREAMS_CACHE_COOLDOWN
+from .config import STREAMS_CACHE_COOLDOWN_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +175,7 @@ class StreamsCache:
                 payload.get("offline"), list
             ):
                 return None, 0
-            seconds = STREAMS_CACHE_COOLDOWN - (
+            seconds = STREAMS_CACHE_COOLDOWN_SECONDS - (
                 datetime.now(timezone.utc) - cache_time
             ).total_seconds()
             return payload, int(seconds)

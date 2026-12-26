@@ -28,10 +28,16 @@ import requests
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from .config import (
+    CATEGORY_ART_FALLBACK_ICON_SIZE,
+    CATEGORY_ART_FETCH_HEIGHT,
+    CATEGORY_ART_FETCH_WIDTH,
+    CATEGORY_ART_HEIGHT,
+    CATEGORY_ART_WIDTH,
+    DISCOVER_AVATAR_SIZE,
     DISCOVER_PAGE_SIZE,
     SEARCH_DEBOUNCE_MS,
     STREAM_THUMBNAIL_STALE_SECONDS,
-    THUMBNAIL_HEIGHT,
+    THUMBNAIL_DISPLAY_HEIGHT,
 )
 from .formatting import calculate_uptime
 from .streamer_menu import make_plain_menu_row
@@ -239,7 +245,7 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
 
     avatar = build_async_avatar(
         channel.get("thumbnail_url", ""),
-        size=48,
+        size=DISCOVER_AVATAR_SIZE,
         name=channel.get("name") or login,
     )
     row.add_prefix(avatar)
@@ -270,7 +276,7 @@ def _build_stream_card(page, stream: dict) -> Gtk.Box:
     card.append(
         build_async_thumbnail(
             stream.get("thumbnail_url", ""),
-            height=THUMBNAIL_HEIGHT,
+            height=THUMBNAIL_DISPLAY_HEIGHT,
             expand=True,
             max_age=STREAM_THUMBNAIL_STALE_SECONDS,
         )
@@ -548,14 +554,14 @@ class DiscoverPage(_DiscoverBasePage):
             row.add_prefix(
                 build_async_thumbnail(
                     game.get("box_art_url", ""),
-                    width=54,
-                    height=72,
+                    width=CATEGORY_ART_WIDTH,
+                    height=CATEGORY_ART_HEIGHT,
                     fallback_icon="applications-games-symbolic",
-                    icon_size=24,
+                    icon_size=CATEGORY_ART_FALLBACK_ICON_SIZE,
                     expand=False,
                     css_class="thumbnail discover-category-art",
-                    fetch_width=108,
-                    fetch_height=144,
+                    fetch_width=CATEGORY_ART_FETCH_WIDTH,
+                    fetch_height=CATEGORY_ART_FETCH_HEIGHT,
                 )
             )
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))

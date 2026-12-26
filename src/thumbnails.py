@@ -32,7 +32,13 @@ gi.require_version("Gsk", "4.0")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gsk, Graphene, Gtk
 
-from .config import THUMBNAIL_HEIGHT, THUMBNAIL_ICON_SIZE
+from .config import (
+    AVATAR_FETCH_SIZE,
+    STREAM_THUMBNAIL_FETCH_HEIGHT,
+    STREAM_THUMBNAIL_FETCH_WIDTH,
+    THUMBNAIL_DISPLAY_HEIGHT,
+    THUMBNAIL_FALLBACK_ICON_SIZE,
+)
 from .image_cache import image_cache
 from .widgets import (
     THUMBNAIL_ICON,
@@ -155,14 +161,14 @@ def build_async_thumbnail(
     url: str,
     *,
     width: int = -1,
-    height: int = THUMBNAIL_HEIGHT,
+    height: int = THUMBNAIL_DISPLAY_HEIGHT,
     fallback_icon: str = THUMBNAIL_ICON,
-    icon_size: int = THUMBNAIL_ICON_SIZE,
+    icon_size: int = THUMBNAIL_FALLBACK_ICON_SIZE,
     expand: bool = True,
     css_class: str = "thumbnail",
     max_age: float | None = None,
-    fetch_width: int = 640,
-    fetch_height: int = 360,
+    fetch_width: int = STREAM_THUMBNAIL_FETCH_WIDTH,
+    fetch_height: int = STREAM_THUMBNAIL_FETCH_HEIGHT,
     radius: int = 6,
 ) -> Gtk.Widget:
     """Return a widget showing *url* from cache, downloading if needed.
@@ -228,9 +234,14 @@ def build_async_avatar(
     avatar.set_hexpand(False)
     if not url:
         return avatar
-    path = image_cache.path_for(url, 96, 96)
+    path = image_cache.path_for(url, AVATAR_FETCH_SIZE, AVATAR_FETCH_SIZE)
     if path.exists():
         _apply_avatar(avatar, path)
     else:
-        image_cache.request(url, 96, 96, lambda p, a=avatar: _apply_avatar(a, p))
+        image_cache.request(
+            url,
+            AVATAR_FETCH_SIZE,
+            AVATAR_FETCH_SIZE,
+            lambda p, a=avatar: _apply_avatar(a, p),
+        )
     return avatar

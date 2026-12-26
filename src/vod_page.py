@@ -28,7 +28,12 @@ from gi.repository import Adw, GLib, Gtk, Pango
 
 from . import paths
 from .cache import CACHE_SCHEMA_VERSION, JsonFile
-from .config import THUMBNAIL_HEIGHT, VOD_CACHE_TTL, VOD_REFRESH_COOLDOWN
+from .config import (
+    THUMBNAIL_DISPLAY_HEIGHT,
+    VOD_CACHE_TTL_SECONDS,
+    VOD_PAGE_SIZE,
+    VOD_REFRESH_COOLDOWN_SECONDS,
+)
 from .formatting import format_date, format_duration
 from .tasks import run_in_background
 from .thumbnails import build_async_thumbnail
@@ -42,8 +47,6 @@ class VODPage(Adw.NavigationPage):
     """Displays a streamer's recent VODs with thumbnails and inline playback."""
 
     __gtype_name__ = "VODPage"
-
-    VODS_PER_PAGE = 10
 
     # Template children
     list_box = Gtk.Template.Child()
@@ -121,7 +124,7 @@ class VODPage(Adw.NavigationPage):
                 cache_time = cache_time.replace(tzinfo=timezone.utc)
             if (
                 datetime.now(timezone.utc) - cache_time
-            ).total_seconds() > VOD_CACHE_TTL:
+            ).total_seconds() > VOD_CACHE_TTL_SECONDS:
                 return None
             vods = data["vods"]
             return vods if isinstance(vods, list) else None
@@ -217,7 +220,7 @@ class VODPage(Adw.NavigationPage):
         cache_path = self.get_cache_path()
         mtime = JsonFile(cache_path).mtime()
         if mtime is not None:
-            remaining = VOD_REFRESH_COOLDOWN - (
+            remaining = VOD_REFRESH_COOLDOWN_SECONDS - (
                 datetime.now(timezone.utc).timestamp() - mtime
             )
             if remaining > 0:
@@ -264,7 +267,7 @@ class VODPage(Adw.NavigationPage):
         row.append(
             build_async_thumbnail(
                 vod.get("thumbnail_url", ""),
-                height=THUMBNAIL_HEIGHT,
+                height=THUMBNAIL_DISPLAY_HEIGHT,
                 expand=True,
             )
         )
@@ -345,7 +348,7 @@ class VODPage(Adw.NavigationPage):
             self.list_box.set_visible(True)
             return
 
-        count = min(self.VODS_PER_PAGE, len(vods))
+        count = min(VOD_PAGE_SIZE, len(vods))
         for vod in vods[:count]:
             self.list_box.append(self._build_vod_row(vod))
         self._shown_count = count
@@ -369,7 +372,7 @@ class VODPage(Adw.NavigationPage):
             self._show_more_row = None
 
         start = self._shown_count
-        end = min(start + self.VODS_PER_PAGE, len(self._all_vods))
+        end = min(start + VOD_PAGE_SIZE, len(self._all_vods))
         for vod in self._all_vods[start:end]:
             self.list_box.append(self._build_vod_row(vod))
         self._shown_count = end

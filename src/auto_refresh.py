@@ -28,6 +28,7 @@ from gi.repository import Gio, GLib
 from PIL import Image, ImageDraw
 
 from . import paths
+from .config import AUTO_REFRESH_RETRY_DELAY_MS, AVATAR_FETCH_SIZE
 from .image_cache import image_cache
 from .tasks import run_in_background
 
@@ -136,7 +137,9 @@ class AutoRefresher:
             logger.warning("Auto-refresh failed (network): %s", exc)
             if not self._retry_pending:
                 self._retry_pending = True
-                GLib.timeout_add(15000, self._retry_refresh)
+                GLib.timeout_add(
+                    AUTO_REFRESH_RETRY_DELAY_MS, self._retry_refresh
+                )
         else:
             logger.warning("Auto-refresh failed: %s", exc)
 
@@ -213,7 +216,9 @@ class AutoRefresher:
             login = streamers[0]
             avatar_url = cache.get(login, {}).get("profile_image_url", "")
             avatar_path = (
-                image_cache.path_for(avatar_url, 96, 96)
+                image_cache.path_for(
+                    avatar_url, AVATAR_FETCH_SIZE, AVATAR_FETCH_SIZE
+                )
                 if avatar_url
                 else None
             )
