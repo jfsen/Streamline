@@ -242,6 +242,13 @@ list.boxed-list.streamer-list
 }
 
 /* ── Discover ── */
+.discover-search-entry {
+    border-radius: 999px;
+    min-height: 38px;
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
 .discover-category-art {
     border-radius: 6px;
 }

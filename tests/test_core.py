@@ -324,7 +324,7 @@ class DiscoverApiTests(unittest.TestCase):
         api._request_with_auth = mock.Mock()
         return api
 
-    def test_search_channels_parses_results_and_merges_users(self):
+    def test_search_channels_parses_results_without_caching_users(self):
         api = self._api()
         api._request_with_auth.return_value = FakeResponse(
             {
@@ -351,13 +351,14 @@ class DiscoverApiTests(unittest.TestCase):
             channels,
             [
                 {
+                    "id": "123",
                     "login": "shroud",
                     "name": "shroud",
                     "game": "Valorant",
                     "title": "Ranked",
                     "live": True,
                     "started_at": "2026-01-01T00:00:00Z",
-                    "thumbnail_url": "https://img/avatar.png",
+                    "profile_image_url": "https://img/avatar.png",
                 }
             ],
         )
@@ -373,6 +374,19 @@ class DiscoverApiTests(unittest.TestCase):
                 ("live_only", "true"),
                 ("after", "prev"),
             ],
+        )
+        self.assertEqual(api._users.merged, [])
+
+    def test_remember_user_caches_only_selected_user(self):
+        api = self._api()
+        api.remember_user(
+            "Shroud",
+            {
+                "id": "123",
+                "name": "shroud",
+                "profile_image_url": "https://img/avatar.png",
+                "unused": "ignored",
+            },
         )
         self.assertEqual(
             api._users.merged,
@@ -457,10 +471,7 @@ class DiscoverApiTests(unittest.TestCase):
         args, kwargs = api._request_with_auth.call_args
         self.assertTrue(args[1].endswith("/streams"))
         self.assertEqual(kwargs["params"], {"game_id": "game1", "first": 10})
-        self.assertEqual(
-            api._users.merged,
-            [{"cellbit": {"id": "999", "name": "Cellbit"}}],
-        )
+        self.assertEqual(api._users.merged, [])
 
         api._request_with_auth.return_value = FakeResponse(
             {"data": [], "pagination": {}}
@@ -486,13 +497,14 @@ class FakeDiscoverTwitch:
         self.search_result = (
             [
                 {
+                    "id": "123",
                     "login": "shroud",
                     "name": "shroud",
                     "game": "Valorant",
                     "title": "Live",
                     "live": True,
                     "started_at": None,
-                    "thumbnail_url": "https://img/a.png",
+                    "profile_image_url": "https://img/a.png",
                 }
             ],
             "next",

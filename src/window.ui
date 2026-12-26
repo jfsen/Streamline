@@ -24,17 +24,7 @@
                                                 >Refresh</property>
                       </object>
                     </child>
-                    <child>
-                      <object class="GtkButton" id="quick_play_button">
-                        <property
-                                                    name="icon-name"
-                                                >media-playback-start-symbolic</property>
-                        <property
-                                                    name="tooltip-text"
-                                                    translatable="yes"
-                                                >Quick Play</property>
-                      </object>
-                    </child>
+
                   </object>
                 </child>
                 <child type="end">

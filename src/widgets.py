@@ -43,6 +43,17 @@ def ensure_app_css(display) -> None:
     )
 
 
+def build_group_header(title: str) -> tuple[Gtk.Box, Gtk.Label]:
+    """Build the uppercase section header used by streamer lists."""
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    box.add_css_class("streamer-group-header")
+    label = Gtk.Label(label=title)
+    label.add_css_class("streamer-group-header-label")
+    label.set_halign(Gtk.Align.START)
+    box.append(label)
+    return box, label
+
+
 def build_thumbnail_fallback(
     icon_name: str = THUMBNAIL_ICON,
     icon_size: int = THUMBNAIL_FALLBACK_ICON_SIZE,

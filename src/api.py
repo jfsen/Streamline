@@ -179,6 +179,19 @@ class TwitchAPI:
 
     # ── Avatars ──────────────────────────────────────────────
 
+    def remember_user(self, login: str, info: dict) -> None:
+        """Cache metadata for one user, e.g. when they are followed."""
+        login = (login or "").strip().lower()
+        if not login or not info:
+            return
+        data = {
+            key: info[key]
+            for key in ("id", "name", "profile_image_url")
+            if info.get(key)
+        }
+        if data:
+            self._users.merge({login: data})
+
     def download_avatars_background(self, logins, on_done):
         """Download avatars via the shared image cache.
 
@@ -332,9 +345,8 @@ class TwitchAPI:
     ) -> tuple[list[dict], str | None]:
         """Search Twitch channels; returns ``(channels, next_cursor)``.
 
-        Also merges the returned channel metadata (id, display name and
-        profile image) into the user cache so follow/avatar actions work
-        immediately from search results.
+        Results are kept in the Discover cache only; user metadata is
+        persisted when a channel is actually followed.
         """
         with self._fetch_lock:
             params = [("query", query), ("first", limit)]
@@ -355,30 +367,22 @@ class TwitchAPI:
                 raise
 
             channels = []
-            updates = {}
             for channel in data.get("data", []):
                 login = channel.get("broadcaster_login")
                 if not login:
                     continue
-                display_name = channel.get("display_name") or login
-                thumb = channel.get("thumbnail_url") or ""
                 channels.append(
                     {
+                        "id": channel.get("id", ""),
                         "login": login,
-                        "name": display_name,
+                        "name": channel.get("display_name") or login,
                         "game": channel.get("game_name") or "",
                         "title": channel.get("title") or "",
                         "live": bool(channel.get("is_live")),
                         "started_at": channel.get("started_at"),
-                        "thumbnail_url": thumb,
+                        "profile_image_url": channel.get("thumbnail_url") or "",
                     }
                 )
-                info = {"id": channel.get("id", ""), "name": display_name}
-                if thumb:
-                    info["profile_image_url"] = thumb
-                updates[login] = info
-            if updates:
-                self._users.merge(updates)
             return channels, self._cursor_from(data)
 
     def get_top_games(
@@ -435,16 +439,14 @@ class TwitchAPI:
                 raise
 
             streams = []
-            updates = {}
             for stream in data.get("data", []):
                 login = stream.get("user_login")
                 if not login:
                     continue
-                name = stream.get("user_name") or login
                 streams.append(
                     {
                         "login": login,
-                        "name": name,
+                        "name": stream.get("user_name") or login,
                         "game": stream.get("game_name") or "",
                         "title": stream.get("title") or "",
                         "viewers": stream.get("viewer_count", 0),
@@ -454,12 +456,6 @@ class TwitchAPI:
                         "live": True,
                     }
                 )
-                updates[login] = {
-                    "id": stream.get("user_id", ""),
-                    "name": name,
-                }
-            if updates:
-                self._users.merge(updates)
             return streams, self._cursor_from(data)
 
     def get_users(self, logins):

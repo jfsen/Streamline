@@ -35,6 +35,7 @@ from .config import (
     CATEGORY_ART_WIDTH,
     DISCOVER_AVATAR_SIZE,
     DISCOVER_PAGE_SIZE,
+    DISCOVER_SEARCH_MAX_WIDTH,
     SEARCH_DEBOUNCE_MS,
     STREAM_THUMBNAIL_STALE_SECONDS,
     THUMBNAIL_DISPLAY_HEIGHT,
@@ -43,7 +44,7 @@ from .formatting import calculate_uptime
 from .streamer_menu import make_plain_menu_row
 from .tasks import run_in_background
 from .thumbnails import build_async_avatar, build_async_thumbnail
-from .widgets import ensure_app_css
+from .widgets import build_group_header, ensure_app_css
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -120,7 +121,11 @@ def _update_follow_button(page, button, login: str) -> None:
 
 
 def _make_follow_button(
-    page, login: str, display: str, stream_info: dict | None = None
+    page,
+    login: str,
+    display: str,
+    stream_info: dict | None = None,
+    user_info: dict | None = None,
 ) -> Gtk.Button:
     button = Gtk.Button.new_from_icon_name("list-add-symbolic")
     button.add_css_class("flat")
@@ -134,12 +139,13 @@ def _make_follow_button(
         display,
         button,
         stream_info,
+        user_info,
     )
     return button
 
 
 def _on_follow_clicked(
-    _button, page, login: str, display: str, button, stream_info
+    _button, page, login: str, display: str, button, stream_info, user_info
 ) -> None:
     button.set_sensitive(False)
     follow = not _is_followed(page, login)
@@ -153,6 +159,7 @@ def _on_follow_clicked(
             page, button, login, display, follow, outcome
         ),
         stream_info=stream_info if follow else None,
+        user_info=user_info if follow else None,
     )
 
 
@@ -232,6 +239,8 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
     login = channel["login"]
     row = Adw.ActionRow()
     row.set_title(_escape(channel.get("name") or login))
+    row.set_title_lines(1)
+    row.add_css_class("action-row")
 
     if channel.get("live", False):
         game = _escape(channel.get("game") or _("No category"))
@@ -243,10 +252,11 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
         subtitle += f" — {_escape(title_text)}"
     row.set_subtitle(subtitle)
 
+    display_name = channel.get("name") or login
     avatar = build_async_avatar(
-        channel.get("thumbnail_url", ""),
+        channel.get("profile_image_url", ""),
         size=DISCOVER_AVATAR_SIZE,
-        name=channel.get("name") or login,
+        name=display_name,
     )
     row.add_prefix(avatar)
     follow_info = {
@@ -255,9 +265,14 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
         "title": channel.get("title", ""),
         "started_at": channel.get("started_at"),
     }
+    user_info = {
+        "id": channel.get("id", ""),
+        "name": display_name,
+        "profile_image_url": channel.get("profile_image_url", ""),
+    }
     row.add_suffix(
         _make_follow_button(
-            page, login, channel.get("name") or login, follow_info
+            page, login, display_name, follow_info, user_info
         )
     )
     row.add_suffix(_make_menu_button(page, channel))
@@ -464,21 +479,22 @@ class DiscoverPage(_DiscoverBasePage):
         self._load_top_games()
 
     def _build_top_content(self, content: Gtk.Box) -> None:
-        search_wrap = Gtk.Box()
-        search_wrap.set_margin_start(12)
-        search_wrap.set_margin_end(12)
-        search_wrap.set_margin_top(8)
-        search_wrap.set_margin_bottom(6)
+        clamp = Adw.Clamp(maximum_size=DISCOVER_SEARCH_MAX_WIDTH)
+        clamp.set_margin_start(12)
+        clamp.set_margin_end(12)
+        clamp.set_margin_top(8)
+        clamp.set_margin_bottom(6)
         self._search_entry = Gtk.SearchEntry(
             placeholder_text=_("Search Twitch channels"),
             hexpand=True,
         )
+        self._search_entry.add_css_class("discover-search-entry")
         self._search_entry.connect("search-changed", self._on_search_changed)
         self._search_entry.connect("activate", self._on_search_activate)
         if not self.service.configured:
             self._search_entry.set_sensitive(False)
-        search_wrap.append(self._search_entry)
-        content.append(search_wrap)
+        clamp.set_child(self._search_entry)
+        content.append(clamp)
 
     def _on_destroyed(self) -> None:
         self._games_gen += 1
@@ -545,12 +561,22 @@ class DiscoverPage(_DiscoverBasePage):
 
     def _render_categories(self) -> None:
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title=_("Top Categories"))
+        group = Adw.PreferencesGroup()
+        header, _label = build_group_header(_("Top Categories"))
+        group.add(header)
+        list_box = Gtk.ListBox()
+        list_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        list_box.add_css_class("boxed-list")
+        list_box.add_css_class("streamer-list")
         games = self._games or []
         if not games:
-            group.add(Adw.ActionRow(title=_("No categories found")))
+            list_box.append(Adw.ActionRow(title=_("No categories found")))
         for game in games:
-            row = Adw.ActionRow(title=_escape(game["name"]), activatable=True)
+            row = Adw.ActionRow()
+            row.set_title(_escape(game["name"]))
+            row.set_title_lines(1)
+            row.add_css_class("action-row")
+            row.set_activatable(True)
             row.add_prefix(
                 build_async_thumbnail(
                     game.get("box_art_url", ""),
@@ -573,7 +599,8 @@ class DiscoverPage(_DiscoverBasePage):
                     else None
                 ),
             )
-            group.add(row)
+            list_box.append(row)
+        group.add(list_box)
         page.add(group)
         self._set_content(page)
 
@@ -764,9 +791,15 @@ class DiscoverPage(_DiscoverBasePage):
 
     def _render_search(self) -> None:
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title=_("Channels"))
+        group = Adw.PreferencesGroup()
+        header, _label = build_group_header(_("Channels"))
+        group.add(header)
+        list_box = Gtk.ListBox()
+        list_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        list_box.add_css_class("boxed-list")
+        list_box.add_css_class("streamer-list")
         if not self._search_channels:
-            group.add(
+            list_box.append(
                 Adw.ActionRow(
                     title=_("No channels found"),
                     subtitle=_("Try a different search"),
@@ -774,16 +807,17 @@ class DiscoverPage(_DiscoverBasePage):
             )
         else:
             for channel in self._search_channels:
-                group.add(_make_channel_row(self, channel))
+                list_box.append(_make_channel_row(self, channel))
             if self._search_cursor:
                 if self._search_loading_more:
                     row = Adw.ActionRow(title=_("Loading more…"))
                     row.add_prefix(Gtk.Spinner(spinning=True))
-                    group.add(row)
+                    list_box.append(row)
                 else:
-                    row = Adw.ActionRow(
-                        title=_("Show more results"), activatable=True
-                    )
+                    row = Adw.ActionRow(title=_("Show more results"))
+                    row.set_title_lines(1)
+                    row.add_css_class("action-row")
+                    row.set_activatable(True)
                     row.add_prefix(
                         Gtk.Image.new_from_icon_name("go-down-symbolic")
                     )
@@ -795,7 +829,8 @@ class DiscoverPage(_DiscoverBasePage):
                             append=True,
                         ),
                     )
-                    group.add(row)
+                    list_box.append(row)
+        group.add(list_box)
         page.add(group)
         self._set_content(page)
 

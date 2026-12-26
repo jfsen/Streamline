@@ -133,6 +133,7 @@ VOD_REFRESH_COOLDOWN_SECONDS = 60
 # ── Discover ───────────────────────────────────────────────
 
 DISCOVER_PAGE_SIZE = 20
+DISCOVER_SEARCH_MAX_WIDTH = 520  # centered max width in px
 SEARCH_DEBOUNCE_MS = 350
 DISCOVER_SEARCH_CACHE_ENTRIES = 32
 DISCOVER_TOP_GAMES_TTL_SECONDS = 600  # top categories change slowly

@@ -52,6 +52,7 @@ from .formatting import calculate_uptime
 from .image_cache import image_cache
 from .streamer_menu import build_menu_popover
 from .widgets import (
+    build_group_header,
     build_thumbnail_fallback,
     build_thumbnail_image,
     configure_thumbnail_area,
@@ -108,13 +109,7 @@ class StreamerRowManager:
     # ── Headers / CSS ────────────────────────────────────────
 
     def _build_headers(self) -> None:
-        self._header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self._header_box.add_css_class("streamer-group-header")
-
-        self._header_label = Gtk.Label(label=_("Online"))
-        self._header_label.add_css_class("streamer-group-header-label")
-        self._header_label.set_halign(Gtk.Align.START)
-        self._header_box.append(self._header_label)
+        self._header_box, self._header_label = build_group_header(_("Online"))
 
         self._pill_box = Gtk.Box(spacing=0)
         self._pill_box.add_css_class("online-pill")
@@ -127,14 +122,9 @@ class StreamerRowManager:
         self._header_box.append(self._pill_box)
         self.window.online_group.add(self._header_box)
 
-        self._offline_header_box = Gtk.Box(
-            orientation=Gtk.Orientation.HORIZONTAL, spacing=8
+        self._offline_header_box, self._offline_header_label = (
+            build_group_header(_("Offline"))
         )
-        self._offline_header_box.add_css_class("streamer-group-header")
-        self._offline_header_label = Gtk.Label(label=_("Offline"))
-        self._offline_header_label.add_css_class("streamer-group-header-label")
-        self._offline_header_label.set_halign(Gtk.Align.START)
-        self._offline_header_box.append(self._offline_header_label)
         self.window.offline_group.add(self._offline_header_box)
 
     @staticmethod

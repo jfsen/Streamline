@@ -72,7 +72,6 @@ class StreamlineWindow(Adw.ApplicationWindow):
     online_group = Gtk.Template.Child()
     offline_group = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
-    quick_play_button = Gtk.Template.Child()
     discover_button = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
@@ -133,7 +132,6 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self.player = StreamPlayer(self)
 
         self.refresh_button.connect("clicked", self.on_refresh_button_clicked)
-        self.quick_play_button.connect("clicked", self.quick_play)
         self.discover_button.connect("clicked", self.show_discover_page)
 
         # ── Navigation ──────────────────────────────────────
@@ -583,9 +581,14 @@ class StreamlineWindow(Adw.ApplicationWindow):
             )
         )
 
-    def set_followed(self, login, follow, on_done=None, stream_info=None):
+    def set_followed(
+        self, login, follow, on_done=None, stream_info=None, user_info=None
+    ):
         """Follow/unfollow *login* from a secondary page (no dialog)."""
         if follow:
+            if user_info and self.twitch is not None:
+                self.twitch.remember_user(login, user_info)
+
             def _done(outcome):
                 if (
                     stream_info
