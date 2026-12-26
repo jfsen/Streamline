@@ -35,6 +35,11 @@
                                                 >Quick Play</property>
                       </object>
                     </child>
+                  </object>
+                </child>
+                <child type="end">
+                  <object class="GtkBox">
+                    <property name="spacing">6</property>
                     <child>
                       <object class="GtkButton" id="discover_button">
                         <property name="icon-name">system-search-symbolic</property>
@@ -42,21 +47,6 @@
                                                     name="tooltip-text"
                                                     translatable="yes"
                                                 >Discover</property>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-                <child type="end">
-                  <object class="GtkBox">
-                    <property name="spacing">6</property>
-                    <child>
-                      <object class="GtkButton" id="follow_button">
-                        <property name="icon-name">list-add-symbolic</property>
-                        <property
-                                                    name="tooltip-text"
-                                                    translatable="yes"
-                                                >Follow</property>
-                        <property name="action-name">app.follow</property>
                       </object>
                     </child>
                     <child>
@@ -97,10 +87,6 @@
   </template>
   <menu id="primary_menu">
     <section>
-      <item>
-        <attribute name="label" translatable="yes">_Discover</attribute>
-        <attribute name="action">app.discover</attribute>
-      </item>
       <item>
         <attribute name="label" translatable="yes">_Preferences</attribute>
         <attribute name="action">app.preferences</attribute>
