@@ -235,12 +235,27 @@ def _make_menu_button(page, channel: dict) -> Gtk.MenuButton:
 # ── Row / card builders ─────────────────────────────────────
 
 
+def _section_group(title: str) -> tuple[Adw.PreferencesGroup, Gtk.ListBox]:
+    group = Adw.PreferencesGroup()
+    header, _label = build_group_header(title)
+    group.add(header)
+    list_box = Gtk.ListBox()
+    list_box.set_selection_mode(Gtk.SelectionMode.NONE)
+    list_box.add_css_class("boxed-list")
+    list_box.add_css_class("streamer-list")
+    group.add(list_box)
+    return group, list_box
+
+
 def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
     login = channel["login"]
     row = Adw.ActionRow()
     row.set_title(_escape(channel.get("name") or login))
     row.set_title_lines(1)
     row.add_css_class("action-row")
+    row.add_css_class(
+        "online-row" if channel.get("live", False) else "offline-row"
+    )
 
     if channel.get("live", False):
         game = _escape(channel.get("game") or _("No category"))
@@ -561,13 +576,7 @@ class DiscoverPage(_DiscoverBasePage):
 
     def _render_categories(self) -> None:
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup()
-        header, _label = build_group_header(_("Top Categories"))
-        group.add(header)
-        list_box = Gtk.ListBox()
-        list_box.set_selection_mode(Gtk.SelectionMode.NONE)
-        list_box.add_css_class("boxed-list")
-        list_box.add_css_class("streamer-list")
+        group, list_box = _section_group(_("Top Categories"))
         games = self._games or []
         if not games:
             list_box.append(Adw.ActionRow(title=_("No categories found")))
@@ -600,7 +609,6 @@ class DiscoverPage(_DiscoverBasePage):
                 ),
             )
             list_box.append(row)
-        group.add(list_box)
         page.add(group)
         self._set_content(page)
 
@@ -791,47 +799,50 @@ class DiscoverPage(_DiscoverBasePage):
 
     def _render_search(self) -> None:
         page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup()
-        header, _label = build_group_header(_("Channels"))
-        group.add(header)
-        list_box = Gtk.ListBox()
-        list_box.set_selection_mode(Gtk.SelectionMode.NONE)
-        list_box.add_css_class("boxed-list")
-        list_box.add_css_class("streamer-list")
         if not self._search_channels:
+            group, list_box = _section_group(_("Channels"))
             list_box.append(
                 Adw.ActionRow(
                     title=_("No channels found"),
                     subtitle=_("Try a different search"),
                 )
             )
-        else:
-            for channel in self._search_channels:
+            page.add(group)
+            self._set_content(page)
+            return
+
+        online = [c for c in self._search_channels if c.get("live")]
+        offline = [c for c in self._search_channels if not c.get("live")]
+        last_list: Gtk.ListBox | None = None
+        for title, channels in ((_("Online"), online), (_("Offline"), offline)):
+            if not channels:
+                continue
+            group, list_box = _section_group(title)
+            for channel in channels:
                 list_box.append(_make_channel_row(self, channel))
-            if self._search_cursor:
-                if self._search_loading_more:
-                    row = Adw.ActionRow(title=_("Loading more…"))
-                    row.add_prefix(Gtk.Spinner(spinning=True))
-                    list_box.append(row)
-                else:
-                    row = Adw.ActionRow(title=_("Show more results"))
-                    row.set_title_lines(1)
-                    row.add_css_class("action-row")
-                    row.set_activatable(True)
-                    row.add_prefix(
-                        Gtk.Image.new_from_icon_name("go-down-symbolic")
-                    )
-                    row.connect(
-                        "activated",
-                        lambda _r: self._begin_search(
-                            self._search_entry.get_text().strip(),
-                            after=self._search_cursor,
-                            append=True,
-                        ),
-                    )
-                    list_box.append(row)
-        group.add(list_box)
-        page.add(group)
+            page.add(group)
+            last_list = list_box
+
+        if self._search_cursor and last_list is not None:
+            if self._search_loading_more:
+                row = Adw.ActionRow(title=_("Loading more…"))
+                row.add_prefix(Gtk.Spinner(spinning=True))
+                last_list.append(row)
+            else:
+                row = Adw.ActionRow(title=_("Show more results"))
+                row.set_title_lines(1)
+                row.add_css_class("action-row")
+                row.set_activatable(True)
+                row.add_prefix(Gtk.Image.new_from_icon_name("go-down-symbolic"))
+                row.connect(
+                    "activated",
+                    lambda _r: self._begin_search(
+                        self._search_entry.get_text().strip(),
+                        after=self._search_cursor,
+                        append=True,
+                    ),
+                )
+                last_list.append(row)
         self._set_content(page)
 
     def _on_refresh_clicked(self, _button) -> None:
