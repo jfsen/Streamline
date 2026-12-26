@@ -257,15 +257,15 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
         "online-row" if channel.get("live", False) else "offline-row"
     )
 
-    if channel.get("live", False):
-        game = _escape(channel.get("game") or _("No category"))
-        subtitle = _("Live: {}").format(game)
-    else:
-        subtitle = _escape(_("Offline"))
+    game = _escape(channel.get("game") or _("No category"))
     title_text = channel.get("title") or ""
+    subtitle_lines = [game]
     if title_text:
-        subtitle += f" — {_escape(title_text)}"
-    row.set_subtitle(subtitle)
+        subtitle_lines.append(_escape(title_text))
+    row.set_subtitle("\n".join(subtitle_lines))
+    row.set_subtitle_lines(2)
+    if title_text:
+        row.set_tooltip_text(title_text)
 
     display_name = channel.get("name") or login
     avatar = build_async_avatar(
