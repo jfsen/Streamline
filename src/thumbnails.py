@@ -17,26 +17,23 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Asynchronously loaded, disk-cached thumbnail widgets."""
+"""Asynchronously loaded thumbnail and avatar widgets."""
 
 from __future__ import annotations
 
 import logging
-import threading
 from pathlib import Path
-from time import time
 
 import gi
-import requests
 
 gi.require_version("Adw", "1")
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("Gtk", "4.0")
-gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gsk, Graphene, Gtk
+from gi.repository import Adw, Gdk, GLib, Gsk, Graphene, Gtk
 
-from .cache import write_bytes_atomic
 from .config import THUMBNAIL_HEIGHT, THUMBNAIL_ICON_SIZE
+from .image_cache import image_cache
 from .widgets import (
     THUMBNAIL_ICON,
     build_thumbnail_fallback,
@@ -45,46 +42,6 @@ from .widgets import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-def _sized_url(url: str, width: int, height: int) -> str:
-    w, h = str(width), str(height)
-    return (
-        url.replace("%{width}", w)
-        .replace("%{height}", h)
-        .replace("{width}", w)
-        .replace("{height}", h)
-    )
-
-
-def _download(url: str, path: Path, width: int, height: int) -> bool:
-    try:
-        response = requests.get(_sized_url(url, width, height), timeout=10)
-        response.raise_for_status()
-        return write_bytes_atomic(path, response.content)
-    except Exception as exc:
-        logger.debug("Thumbnail download failed for %s: %s", path, exc)
-        return False
-
-
-def _crop_to_aspect(path: Path, aspect_width: int, aspect_height: int):
-    """Crop *path* to the target aspect ratio at its native resolution."""
-    pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
-    source_width, source_height = pixbuf.get_width(), pixbuf.get_height()
-    if source_width <= 0 or source_height <= 0:
-        raise ValueError("empty image")
-
-    target_ratio = aspect_width / aspect_height
-    source_ratio = source_width / source_height
-    if source_ratio > target_ratio:
-        crop_width = max(1, min(source_width, round(source_height * target_ratio)))
-        x = (source_width - crop_width) // 2
-        pixbuf = pixbuf.new_subpixbuf(x, 0, crop_width, source_height)
-    elif source_ratio < target_ratio:
-        crop_height = max(1, min(source_height, round(source_width / target_ratio)))
-        y = (source_height - crop_height) // 2
-        pixbuf = pixbuf.new_subpixbuf(0, y, source_width, crop_height)
-    return pixbuf
 
 
 class _RoundedTexture(Gtk.Widget):
@@ -152,10 +109,8 @@ def _fixed_image(
     path: Path, width: int, height: int, radius: int
 ) -> Gtk.Widget:
     """Load *path* cropped to cover an exact *width* x *height* box."""
-    pixbuf = _crop_to_aspect(path, width, height)
-    return _RoundedTexture(
-        Gdk.Texture.new_for_pixbuf(pixbuf), width, height, radius
-    )
+    texture = image_cache.load_cropped_texture(path, width, height)
+    return _RoundedTexture(texture, width, height, radius)
 
 
 def _make_child(
@@ -178,63 +133,26 @@ def _make_child(
 
 def _apply(
     container: Gtk.Box,
-    path: Path,
+    path: Path | None,
     width: int,
     height: int,
     radius: int,
     fallback_icon: str,
     icon_size: int,
 ) -> bool:
-    try:
-        child = _make_child(
-            path, width, height, radius, fallback_icon, icon_size
-        )
-        replace_box_child(container, child)
-    except Exception:
-        logger.debug("Could not apply thumbnail %s", path, exc_info=True)
-    return GLib.SOURCE_REMOVE
-
-
-def _fetch_async(
-    url: str,
-    path: Path,
-    container: Gtk.Box,
-    fetch_width: int,
-    fetch_height: int,
-    width: int,
-    height: int,
-    radius: int,
-    fallback_icon: str,
-    icon_size: int,
-) -> None:
-    def _worker():
-        if _download(url, path, fetch_width, fetch_height):
-            GLib.idle_add(
-                _apply,
-                container,
-                path,
-                width,
-                height,
-                radius,
-                fallback_icon,
-                icon_size,
+    if path is not None:
+        try:
+            child = _make_child(
+                path, width, height, radius, fallback_icon, icon_size
             )
-
-    threading.Thread(target=_worker, daemon=True, name="thumbnail").start()
-
-
-def _is_fresh(path: Path, max_age: float | None) -> bool:
-    if max_age is None:
-        return True
-    try:
-        return time() - path.stat().st_mtime <= max_age
-    except OSError:
-        return False
+            replace_box_child(container, child)
+        except Exception:
+            logger.debug("Could not apply thumbnail %s", path, exc_info=True)
+    return GLib.SOURCE_REMOVE
 
 
 def build_async_thumbnail(
     url: str,
-    path: Path | None,
     *,
     width: int = -1,
     height: int = THUMBNAIL_HEIGHT,
@@ -247,7 +165,7 @@ def build_async_thumbnail(
     fetch_height: int = 360,
     radius: int = 6,
 ) -> Gtk.Widget:
-    """Return a widget showing *path*, downloading from *url* when needed.
+    """Return a widget showing *url* from cache, downloading if needed.
 
     Cached files older than *max_age* seconds are shown immediately while
     a fresh copy downloads in the background.
@@ -265,63 +183,54 @@ def build_async_thumbnail(
     elif expand:
         container.set_hexpand(True)
 
-    cached = Path(path) if path is not None and Path(path).exists() else None
+    path = (
+        image_cache.path_for(url, fetch_width, fetch_height) if url else None
+    )
+    cached = path if path is not None and path.exists() else None
     replace_box_child(
         container,
         _make_child(
             cached, width, height, radius, fallback_icon, icon_size
         ),
     )
-    fresh = cached is not None and _is_fresh(cached, max_age)
-    if not fresh and url and path is not None:
-        _fetch_async(
+    fresh = cached is not None and image_cache.is_fresh(cached, max_age)
+    if not fresh and url:
+        image_cache.request(
             url,
-            Path(path),
-            container,
             fetch_width,
             fetch_height,
-            width,
-            height,
-            radius,
-            fallback_icon,
-            icon_size,
+            lambda result, c=container: _apply(
+                c, result, width, height, radius, fallback_icon, icon_size
+            ),
         )
     return container
 
 
-def _avatar_texture(path: Path) -> Gdk.Texture:
-    pixbuf = _crop_to_aspect(path, 1, 1)
-    return Gdk.Texture.new_for_pixbuf(pixbuf)
-
-
-def _apply_avatar(avatar: Adw.Avatar, path: Path) -> bool:
+def _apply_avatar(avatar: Adw.Avatar, path: Path | None) -> None:
+    if path is None:
+        return
     try:
         if Path(path).exists():
-            avatar.set_custom_image(_avatar_texture(Path(path)))
+            avatar.set_custom_image(
+                image_cache.load_cropped_texture(Path(path), 1, 1)
+            )
     except Exception:
         logger.debug("Could not apply avatar %s", path, exc_info=True)
-    return GLib.SOURCE_REMOVE
-
-
-def _fetch_avatar_async(url: str, path: Path, avatar: Adw.Avatar) -> None:
-    def _worker():
-        if _download(url, path, 96, 96):
-            GLib.idle_add(_apply_avatar, avatar, path)
-
-    threading.Thread(target=_worker, daemon=True, name="avatar").start()
 
 
 def build_async_avatar(
-    url: str, path: Path | None, *, size: int = 48, name: str = ""
+    url: str, *, size: int = 48, name: str = ""
 ) -> Adw.Avatar:
     """Return an ``Adw.Avatar`` loaded asynchronously from cache/network."""
     avatar = Adw.Avatar.new(size, name, bool(name))
     avatar.set_valign(Gtk.Align.CENTER)
     avatar.set_halign(Gtk.Align.CENTER)
     avatar.set_hexpand(False)
-    cached = Path(path) if path is not None and Path(path).exists() else None
-    if cached is not None:
-        _apply_avatar(avatar, cached)
-    elif url and path is not None:
-        _fetch_avatar_async(url, Path(path), avatar)
+    if not url:
+        return avatar
+    path = image_cache.path_for(url, 96, 96)
+    if path.exists():
+        _apply_avatar(avatar, path)
+    else:
+        image_cache.request(url, 96, 96, lambda p, a=avatar: _apply_avatar(a, p))
     return avatar

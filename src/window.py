@@ -35,6 +35,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from .api import TwitchAPI
 from .auto_refresh import AutoRefresher
+from .cache import clear_directory
 from .chat.config import ChatOptions
 from .config import (
     DEFAULT_HEIGHT,
@@ -46,7 +47,9 @@ from .config import (
 )
 from .dialogs import StreamlineDialogs
 from .discover_page import CategoryPage, DiscoverPage
-from .paths import APP_ID
+from .discover_service import DiscoverService
+from .image_cache import image_cache
+from .paths import APP_ID, cache_dir
 from .player import StreamPlayer
 from .preferences import StreamlinePreferences
 from .streamers import FollowOutcome, StreamerService, parse_usernames
@@ -77,6 +80,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
         self.settings = Gio.Settings.new(APP_ID)
         self.twitch: TwitchAPI | None = None
+        self.discover_service = DiscoverService()
         self._known_streamers = list(self.settings.get_strv("streamers"))
         self._startup_complete = False
         self._refresh_in_progress = False
@@ -176,7 +180,15 @@ class StreamlineWindow(Adw.ApplicationWindow):
         if not self.twitch:
             self.update_action_rows([], self.all_streamers, {})
         self._auto_refresher.start()
+        self._run_cache_maintenance()
         return GLib.SOURCE_REMOVE
+
+    def _run_cache_maintenance(self):
+        try:
+            image_cache.prune()
+            self.discover_service.prune()
+        except Exception:
+            logger.debug("Cache maintenance failed", exc_info=True)
 
     def _init_twitch_api(self):
         """Initialize the Twitch API and show cached data immediately."""
@@ -185,10 +197,12 @@ class StreamlineWindow(Adw.ApplicationWindow):
             return
         try:
             self.twitch = TwitchAPI(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
+            self.discover_service.twitch = self.twitch
             logger.info("Twitch API initialized")
         except Exception:
             logger.exception("Failed to initialize Twitch API")
             self.twitch = None
+            self.discover_service.twitch = None
             return
 
         self._streamer_service.api = self.twitch
@@ -557,12 +571,16 @@ class StreamlineWindow(Adw.ApplicationWindow):
         if isinstance(visible, DiscoverPage):
             return
         logger.info("Opening Discover page")
-        self.navigation_view.push(DiscoverPage(self, self.twitch, self.player))
+        self.navigation_view.push(
+            DiscoverPage(self, self.discover_service, self.player)
+        )
 
     def show_category_page(self, game_id, game_name):
         logger.info("Opening category page for %s", game_name)
         self.navigation_view.push(
-            CategoryPage(self, game_id, game_name, self.twitch, self.player)
+            CategoryPage(
+                self, game_id, game_name, self.discover_service, self.player
+            )
         )
 
     def set_followed(self, login, follow, on_done=None, stream_info=None):
@@ -616,6 +634,15 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self.start_avatar_downloads([matched], [])
         if self.twitch is not None:
             self.twitch.remember_live_stream(matched, row_info)
+
+    def clear_caches(self):
+        """Clear all cached API, Discover and image data."""
+        if self.twitch is not None:
+            self.twitch.clear_caches()
+        self.discover_service.clear_memory()
+        clear_directory(cache_dir(), keep={"streamline.log"})
+        image_cache.clear_memory()
+        logger.info("Caches cleared")
 
     # ── VODs ─────────────────────────────────────────────────
 

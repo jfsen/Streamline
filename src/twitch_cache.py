@@ -30,7 +30,7 @@ import threading
 from datetime import datetime, timezone
 
 from . import paths
-from .cache import JsonFile
+from .cache import CACHE_SCHEMA_VERSION, JsonFile
 from .config import STREAMS_CACHE_COOLDOWN
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,9 @@ class TokenCache:
         data = self._file.read()
         if not isinstance(data, dict):
             return None
+        schema = data.get("schema")
+        if schema is not None and schema != CACHE_SCHEMA_VERSION:
+            return None
         try:
             expires_at = datetime.fromisoformat(data["expires_at"])
             if expires_at.tzinfo is None:
@@ -61,6 +64,7 @@ class TokenCache:
     def save(self, access_token: str, expires_at: datetime) -> bool:
         return self._file.write(
             {
+                "schema": CACHE_SCHEMA_VERSION,
                 "access_token": access_token,
                 "expires_at": expires_at.isoformat(),
             }
@@ -92,6 +96,16 @@ class UserCache:
         data = self._file.read()
         if not isinstance(data, dict):
             return {}
+        schema = data.get("schema")
+        if schema is not None and schema != CACHE_SCHEMA_VERSION:
+            return {}
+        if isinstance(data.get("users"), dict):
+            users = data["users"]
+            return {
+                login: info
+                for login, info in users.items()
+                if isinstance(info, dict)
+            }
         # Migrate old {"ids": {...}, "names": {...}} format.
         if "ids" in data and "names" in data:
             logger.info("Migrating old user cache format")
@@ -102,7 +116,11 @@ class UserCache:
                     "name": data["names"].get(login, login),
                 }
             return migrated
-        return data
+        return {
+            login: info
+            for login, info in data.items()
+            if isinstance(info, dict)
+        }
 
     def merge(self, updates: dict[str, dict]) -> None:
         """Merge *updates* into the cache (copy-on-write) and persist."""
@@ -116,8 +134,16 @@ class UserCache:
                 current[login] = merged
             self._cache = current
             self._loaded = True
-            if not self._file.write(current):
+            if not self._file.write(
+                {"schema": CACHE_SCHEMA_VERSION, "users": current}
+            ):
                 logger.warning("Failed to save user cache")
+
+    def clear(self) -> None:
+        with self._lock:
+            self._cache = {}
+            self._loaded = True
+            self._file.delete()
 
 
 class StreamsCache:
@@ -136,6 +162,9 @@ class StreamsCache:
         """
         data = self._file.read()
         if not isinstance(data, dict) or not isinstance(data.get("data"), dict):
+            return None, 0
+        schema = data.get("schema")
+        if schema is not None and schema != CACHE_SCHEMA_VERSION:
             return None, 0
         try:
             cache_time = datetime.fromisoformat(data["timestamp"])
@@ -188,12 +217,19 @@ class StreamsCache:
                             ):
                                 offline.append(login)
             return {
+                "schema": CACHE_SCHEMA_VERSION,
                 "timestamp": timestamp,
                 "data": {"online": online, "offline": offline},
             }
 
         if snapshot_usernames is None:
-            ok = self._file.write({"timestamp": timestamp, "data": payload})
+            ok = self._file.write(
+                {
+                    "schema": CACHE_SCHEMA_VERSION,
+                    "timestamp": timestamp,
+                    "data": payload,
+                }
+            )
         else:
             ok = self._file.update(_build) is not None
         if not ok:
@@ -221,6 +257,7 @@ class StreamsCache:
                 if existing.lower() == lower and existing != username:
                     del online[existing]
             online[username] = dict(info)
+            data["schema"] = CACHE_SCHEMA_VERSION
             return data
 
         self._file.update(_mutate)
@@ -240,6 +277,7 @@ class StreamsCache:
                 if username not in offline and username not in online:
                     offline.append(username)
                     offline.sort(key=str.lower)
+                    data["schema"] = CACHE_SCHEMA_VERSION
                     return data
                 return None
             changed = False
@@ -249,6 +287,8 @@ class StreamsCache:
             if username in offline:
                 payload["offline"] = [s for s in offline if s != username]
                 changed = True
+            if changed:
+                data["schema"] = CACHE_SCHEMA_VERSION
             return data if changed else None
 
         self._file.update(_mutate)

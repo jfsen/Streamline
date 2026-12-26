@@ -62,20 +62,9 @@ def streams_cache_path() -> Path:
     return cache_dir() / "streams.json"
 
 
-def avatars_dir() -> Path:
-    return cache_dir() / "avatars"
-
-
-def avatar_path(login: str) -> Path:
-    return avatars_dir() / f"{login}.jpg"
-
-
-def stream_thumbnails_dir() -> Path:
-    return cache_dir() / "thumbnails"
-
-
-def stream_thumbnail_path(streamer: str) -> Path:
-    return stream_thumbnails_dir() / f"{streamer}.jpg"
+def images_dir() -> Path:
+    """Shared URL-keyed image cache."""
+    return cache_dir() / "images"
 
 
 def vods_dir() -> Path:
@@ -86,16 +75,8 @@ def vod_cache_path(streamer: str) -> Path:
     return vods_dir() / f"{streamer}.json"
 
 
-def vod_thumbnails_dir(streamer: str) -> Path:
-    return vods_dir() / "thumbnails" / streamer
-
-
 def discover_dir() -> Path:
     return cache_dir() / "discover"
-
-
-def game_art_path(game_id: str) -> Path:
-    return discover_dir() / f"game-{game_id}.jpg"
 
 
 def emote_json_dir() -> Path:

@@ -20,25 +20,18 @@
 """VOD browser page — cached loading, thumbnail previews, playback."""
 
 import gettext
-import hashlib
 import logging
-import threading
 from datetime import datetime, timezone
 
 import requests
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from . import paths
-from .cache import JsonFile, write_bytes_atomic
+from .cache import CACHE_SCHEMA_VERSION, JsonFile
 from .config import THUMBNAIL_HEIGHT, VOD_CACHE_TTL, VOD_REFRESH_COOLDOWN
 from .formatting import format_date, format_duration
 from .tasks import run_in_background
-from .widgets import (
-    build_thumbnail_fallback,
-    build_thumbnail_image,
-    configure_thumbnail_area,
-    replace_box_child,
-)
+from .thumbnails import build_async_thumbnail
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -119,6 +112,9 @@ class VODPage(Adw.NavigationPage):
         data = JsonFile(self.get_cache_path()).read()
         if not isinstance(data, dict):
             return None
+        schema = data.get("schema")
+        if schema is not None and schema != CACHE_SCHEMA_VERSION:
+            return None
         try:
             cache_time = datetime.fromisoformat(data["timestamp"])
             if cache_time.tzinfo is None:
@@ -135,6 +131,7 @@ class VODPage(Adw.NavigationPage):
     def save_vods_cache(self, vods) -> None:
         JsonFile(self.get_cache_path()).write(
             {
+                "schema": CACHE_SCHEMA_VERSION,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "vods": vods,
             }
@@ -196,7 +193,7 @@ class VODPage(Adw.NavigationPage):
     def _on_vods_fetched(self, vods) -> None:
         if self._cleaned:
             return
-        self.display_vods(vods, purge=True)
+        self.display_vods(vods)
 
     def _on_vods_error(self, exc: BaseException) -> None:
         if self._cleaned:
@@ -239,73 +236,6 @@ class VODPage(Adw.NavigationPage):
         if cached is not None:
             self.display_vods(cached)
 
-    # ── Thumbnails ───────────────────────────────────────────
-
-    @staticmethod
-    def _thumbnail_path(streamer, url):
-        if not url:
-            return None
-        name = hashlib.sha256(url.encode()).hexdigest()[:16] + ".jpg"
-        return paths.vod_thumbnails_dir(streamer) / name
-
-    def _purge_thumbnails(self, streamer, vods) -> None:
-        """Delete cached thumbnails that are no longer in the VOD list."""
-        keep = set()
-        for vod in vods:
-            path = self._thumbnail_path(streamer, vod.get("thumbnail_url", ""))
-            if path is not None:
-                keep.add(path.name)
-        cache_dir = paths.vod_thumbnails_dir(streamer)
-        if not cache_dir.exists():
-            return
-        try:
-            for file in cache_dir.iterdir():
-                if file.name not in keep:
-                    file.unlink()
-                    logger.debug("Purged stale thumbnail: %s", file.name)
-        except OSError:
-            pass
-
-    def _build_thumbnail_area(self, vod):
-        """Build the thumbnail container and start a download if needed."""
-        container = configure_thumbnail_area(Gtk.Box(), THUMBNAIL_HEIGHT)
-        container.set_overflow(Gtk.Overflow.HIDDEN)
-
-        thumb_url = vod.get("thumbnail_url", "")
-        thumb_path = self._thumbnail_path(self.streamer, thumb_url)
-        if thumb_path is not None and thumb_path.exists():
-            replace_box_child(container, build_thumbnail_image(thumb_path))
-        else:
-            replace_box_child(container, build_thumbnail_fallback())
-            if thumb_url and thumb_path is not None:
-                threading.Thread(
-                    target=self._download_thumbnail,
-                    args=(thumb_url, thumb_path, container),
-                    daemon=True,
-                    name="vod-thumbnail",
-                ).start()
-        return container
-
-    def _download_thumbnail(self, url, path, container) -> None:
-        try:
-            sized_url = url.replace("%{width}", "640").replace("%{height}", "360")
-            response = requests.get(sized_url, timeout=10)
-            response.raise_for_status()
-            if write_bytes_atomic(path, response.content):
-                GLib.idle_add(self._apply_thumbnail, container, path)
-        except requests.HTTPError as exc:
-            # 403 is expected for still-processing VODs — suppress the noise.
-            if exc.response is None or exc.response.status_code != 403:
-                logger.warning("Thumbnail download failed: %s", exc)
-        except Exception as exc:
-            logger.warning("Thumbnail download failed: %s", exc)
-
-    def _apply_thumbnail(self, container, path) -> bool:
-        if self._cleaned or not path.exists():
-            return GLib.SOURCE_REMOVE
-        replace_box_child(container, build_thumbnail_image(path))
-        return GLib.SOURCE_REMOVE
-
     # ── Rendering ────────────────────────────────────────────
 
     def _vod_meta(self, vod) -> str:
@@ -331,7 +261,13 @@ class VODPage(Adw.NavigationPage):
         """Build a card-style row with thumbnail, title, metadata, and buttons."""
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         row.add_css_class("card")
-        row.append(self._build_thumbnail_area(vod))
+        row.append(
+            build_async_thumbnail(
+                vod.get("thumbnail_url", ""),
+                height=THUMBNAIL_HEIGHT,
+                expand=True,
+            )
+        )
 
         text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         text_box.set_margin_start(10)
@@ -382,13 +318,11 @@ class VODPage(Adw.NavigationPage):
         row.add_suffix(browser_button)
         return row
 
-    def display_vods(self, vods, purge=False) -> None:
+    def display_vods(self, vods) -> None:
         """Store VODs and render the first page."""
         self._all_vods = vods
         self._shown_count = 0
         self._show_more_row = None
-        if purge:
-            self._purge_thumbnails(self.streamer, vods)
         self._render_initial(vods)
 
     def _render_initial(self, vods) -> None:

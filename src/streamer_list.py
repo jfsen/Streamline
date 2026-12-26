@@ -29,16 +29,12 @@ from __future__ import annotations
 
 import gettext
 import logging
-import threading
 from dataclasses import dataclass, field
 from html import unescape
-from time import time
+from pathlib import Path
 
-import requests
-from gi.repository import Adw, Gdk, GLib, Gtk, Pango
+from gi.repository import Adw, GLib, Gtk, Pango
 
-from . import paths
-from .cache import write_bytes_atomic
 from .config import (
     CARD_AVATAR_SIZE,
     PILL_FADE_MS,
@@ -49,6 +45,7 @@ from .config import (
     THUMBNAIL_HEIGHT,
 )
 from .formatting import calculate_uptime
+from .image_cache import image_cache
 from .streamer_menu import build_menu_popover
 from .widgets import (
     build_thumbnail_fallback,
@@ -162,7 +159,7 @@ class StreamerRowManager:
         url = twitch.user_cache.get(streamer, {}).get("profile_image_url", "")
         if not url:
             return None
-        path = paths.avatar_path(streamer)
+        path = image_cache.path_for(url, 96, 96)
         return str(path) if path.exists() else None
 
     def _add_timeout(self, ms: int, callback, *args) -> int:
@@ -190,7 +187,7 @@ class StreamerRowManager:
                 display_name,
                 show_avatars,
                 info_key,
-                self._thumbnail_is_stale(streamer),
+                self._thumbnail_is_stale(streamer, info),
             )
         return (role, display_name, show_avatars, info_key)
 
@@ -361,7 +358,9 @@ class StreamerRowManager:
 
         # ── Thumbnail ───────────────────────────────────────
         thumb_url = info.get("thumbnail_url", "")
-        thumb_path = paths.stream_thumbnail_path(streamer) if thumb_url else None
+        thumb_path = (
+            image_cache.path_for(thumb_url, 640, 360) if thumb_url else None
+        )
         if thumb_path is not None and thumb_path.exists():
             old_page = configure_thumbnail_area(
                 build_thumbnail_image(thumb_path), THUMBNAIL_HEIGHT
@@ -525,52 +524,36 @@ class StreamerRowManager:
     # ── Stream thumbnails ────────────────────────────────────
 
     @staticmethod
-    def _thumbnail_is_stale(streamer: str) -> bool:
-        thumb = paths.stream_thumbnail_path(streamer)
-        try:
-            age = time() - thumb.stat().st_mtime
-        except OSError:
+    def _thumbnail_is_stale(streamer: str, info: dict) -> bool:
+        thumb_url = info.get("thumbnail_url", "")
+        if not thumb_url:
             return True
-        return age > STREAM_THUMBNAIL_STALE_SECONDS
+        thumb = image_cache.path_for(thumb_url, 640, 360)
+        return not image_cache.is_fresh(thumb, STREAM_THUMBNAIL_STALE_SECONDS)
 
     def _start_thumbnail_download(self, entry: _RowEntry, info: dict) -> None:
         thumb_url = info.get("thumbnail_url", "")
-        if not thumb_url or entry.thumbnail_stack is None:
+        stack = entry.thumbnail_stack
+        if not thumb_url or stack is None:
             return
-        if not self._thumbnail_is_stale(entry.streamer):
+        if not self._thumbnail_is_stale(entry.streamer, info):
             return
         batch = self._current_batch
         if batch is None:
             return
         batch.pending += 1
-        threading.Thread(
-            target=self._download_stream_thumbnail,
-            args=(
-                thumb_url,
-                paths.stream_thumbnail_path(entry.streamer),
-                entry.thumbnail_stack,
-                batch,
-            ),
-            daemon=True,
-            name="stream-thumbnail",
-        ).start()
 
-    def _download_stream_thumbnail(self, url, path, stack, batch) -> None:
-        try:
-            sized_url = url.replace("{width}", "640").replace("{height}", "360")
-            response = requests.get(sized_url, timeout=10)
-            response.raise_for_status()
-            if not write_bytes_atomic(path, response.content):
-                raise OSError("could not write thumbnail")
-            GLib.idle_add(self._on_thumbnail_downloaded, stack, path, batch)
-        except Exception:
-            logger.warning("Failed to download thumbnail for %s", path.stem)
-            GLib.idle_add(self._on_thumbnail_downloaded, stack, None, batch)
+        def _done(result, stack=stack, batch=batch):
+            self._on_thumbnail_downloaded(stack, result, batch)
 
-    def _on_thumbnail_downloaded(self, stack, path, batch: _ThumbnailBatch) -> bool:
+        image_cache.request(thumb_url, 640, 360, _done)
+
+    def _on_thumbnail_downloaded(
+        self, stack, path, batch: _ThumbnailBatch
+    ) -> bool:
         if batch is not self._current_batch:
             return GLib.SOURCE_REMOVE  # stale batch — ignore
-        if path is not None and path.exists():
+        if path is not None and Path(path).exists():
             batch.results.append((stack, path))
         batch.pending -= 1
         if batch.pending <= 0:
@@ -584,14 +567,11 @@ class StreamerRowManager:
             logger.debug("Applying %d new thumbnail(s)", count)
         for stack, path in batch.results:
             try:
-                texture = Gdk.Texture.new_from_filename(str(path))
+                new_pic = configure_thumbnail_area(
+                    build_thumbnail_image(path), THUMBNAIL_HEIGHT
+                )
             except Exception:
                 continue
-            if texture is None:
-                continue
-            new_pic = configure_thumbnail_area(
-                Gtk.Picture.new_for_paintable(texture), THUMBNAIL_HEIGHT
-            )
             old_live = stack.get_child_by_name("live")
             if old_live is not None:
                 stack.remove(old_live)

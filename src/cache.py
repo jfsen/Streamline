@@ -29,12 +29,19 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import tempfile
 import threading
+from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
+from time import monotonic, time
 from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
+
+#: Increment when a persisted cache's schema changes incompatibly.
+CACHE_SCHEMA_VERSION = 1
 
 _locks_guard = threading.Lock()
 _locks: dict[str, threading.RLock] = {}
@@ -137,3 +144,117 @@ def read_bytes(path: Path) -> bytes | None:
         return Path(path).read_bytes()
     except OSError:
         return None
+
+
+def clear_directory(directory: Path, *, keep: set[str] | None = None) -> None:
+    """Remove everything inside *directory*, preserving *keep* names."""
+    root = Path(directory)
+    if not root.exists():
+        return
+    keep = keep or set()
+    try:
+        entries = list(root.iterdir())
+    except OSError as exc:
+        logger.warning("Could not read cache directory %s: %s", root, exc)
+        return
+    for entry in entries:
+        if entry.name in keep:
+            continue
+        try:
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+        except OSError as exc:
+            logger.warning("Could not remove cache entry %s: %s", entry, exc)
+
+
+class MemoryTtlCache:
+    """Bounded, thread-safe in-memory TTL cache with LRU eviction."""
+
+    def __init__(self, ttl: float, max_entries: int = 64, clock=monotonic):
+        self._ttl = float(ttl)
+        self._max_entries = max(1, int(max_entries))
+        self._clock = clock
+        self._entries: OrderedDict[Any, tuple[float, Any]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    def get(self, key: Any) -> Any | None:
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                return None
+            expires_at, value = entry
+            if self._clock() >= expires_at:
+                self._entries.pop(key, None)
+                return None
+            self._entries.move_to_end(key)
+            return value
+
+    def set(self, key: Any, value: Any, ttl: float | None = None) -> None:
+        expires_at = self._clock() + (self._ttl if ttl is None else float(ttl))
+        with self._lock:
+            self._entries[key] = (expires_at, value)
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._max_entries:
+                self._entries.popitem(last=False)
+
+    def invalidate(self, key: Any) -> None:
+        with self._lock:
+            self._entries.pop(key, None)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
+
+
+class JsonTtlCache:
+    """Schema-versioned JSON cache with a wall-clock TTL."""
+
+    def __init__(
+        self,
+        path: Path,
+        ttl: float,
+        *,
+        schema_version: int = CACHE_SCHEMA_VERSION,
+    ):
+        self.path = Path(path)
+        self.ttl = float(ttl)
+        self.schema_version = schema_version
+        self._file = JsonFile(self.path)
+
+    def get(self, *, allow_stale: bool = False) -> Any | None:
+        data = self._file.read()
+        if not isinstance(data, dict):
+            return None
+        if data.get("schema") != self.schema_version:
+            return None
+        fetched_at = data.get("fetched_at")
+        if not isinstance(fetched_at, str):
+            return None
+        try:
+            fetched = datetime.fromisoformat(fetched_at)
+            if fetched.tzinfo is None:
+                fetched = fetched.replace(tzinfo=timezone.utc)
+            age = (datetime.now(timezone.utc) - fetched).total_seconds()
+        except (TypeError, ValueError):
+            return None
+        if not allow_stale and age > self.ttl:
+            return None
+        return data.get("data")
+
+    def set(self, data: Any) -> bool:
+        return self._file.write(
+            {
+                "schema": self.schema_version,
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "data": data,
+            }
+        )
+
+    def invalidate(self) -> None:
+        self._file.delete()

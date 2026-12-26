@@ -23,15 +23,12 @@ from __future__ import annotations
 
 import gettext
 import logging
-from time import monotonic
 
 import requests
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from . import paths
 from .config import (
     DISCOVER_PAGE_SIZE,
-    DISCOVER_SEARCH_TTL,
     SEARCH_DEBOUNCE_MS,
     STREAM_THUMBNAIL_STALE_SECONDS,
     THUMBNAIL_HEIGHT,
@@ -242,7 +239,6 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
 
     avatar = build_async_avatar(
         channel.get("thumbnail_url", ""),
-        paths.avatar_path(login),
         size=48,
         name=channel.get("name") or login,
     )
@@ -274,7 +270,6 @@ def _build_stream_card(page, stream: dict) -> Gtk.Box:
     card.append(
         build_async_thumbnail(
             stream.get("thumbnail_url", ""),
-            paths.stream_thumbnail_path(login),
             height=THUMBNAIL_HEIGHT,
             expand=True,
             max_age=STREAM_THUMBNAIL_STALE_SECONDS,
@@ -371,10 +366,10 @@ class _DiscoverBasePage(Adw.NavigationPage):
 
     _refresh_tooltip = _("Refresh")
 
-    def __init__(self, parent, title, twitch, player):
+    def __init__(self, parent, title, service, player):
         super().__init__(title=title)
         self.parent = parent
-        self.twitch = twitch
+        self.service = service
         self.player = player
         self._destroyed = False
 
@@ -445,7 +440,7 @@ class DiscoverPage(_DiscoverBasePage):
 
     _refresh_tooltip = _("Refresh Discover")
 
-    def __init__(self, parent, twitch, player):
+    def __init__(self, parent, service, player):
         self._games: list[dict] | None = None
         self._games_loading = False
         self._games_gen = 0
@@ -454,15 +449,12 @@ class DiscoverPage(_DiscoverBasePage):
         self._search_generation = 0
         self._search_timeout_id: int | None = None
         self._search_inflight_key: tuple[str, str | None] | None = None
-        self._search_cache: dict[
-            tuple[str, str | None], tuple[float, list[dict], str | None]
-        ] = {}
         self._search_channels: list[dict] = []
         self._search_cursor: str | None = None
         self._search_loading_more = False
         self._search_scroll_value = 0.0
 
-        super().__init__(parent, _("Discover"), twitch, player)
+        super().__init__(parent, _("Discover"), service, player)
         self._load_top_games()
 
     def _build_top_content(self, content: Gtk.Box) -> None:
@@ -477,7 +469,7 @@ class DiscoverPage(_DiscoverBasePage):
         )
         self._search_entry.connect("search-changed", self._on_search_changed)
         self._search_entry.connect("activate", self._on_search_activate)
-        if self.twitch is None:
+        if not self.service.configured:
             self._search_entry.set_sensitive(False)
         search_wrap.append(self._search_entry)
         content.append(search_wrap)
@@ -496,7 +488,7 @@ class DiscoverPage(_DiscoverBasePage):
     # ── Top categories ───────────────────────────────────────
 
     def _load_top_games(self, force: bool = False) -> None:
-        if self.twitch is None:
+        if not self.service.configured:
             self._games = []
             self._games_loading = False
             self._set_content(
@@ -514,7 +506,7 @@ class DiscoverPage(_DiscoverBasePage):
         self._games_loading = True
         self._set_content(_loading_page(_("Loading top categories…")))
         run_in_background(
-            lambda: self.twitch.get_top_games(
+            lambda: self.service.get_top_games(
                 limit=DISCOVER_PAGE_SIZE, force=force
             ),
             on_done=lambda games: self._on_games_loaded(gen, games),
@@ -556,7 +548,6 @@ class DiscoverPage(_DiscoverBasePage):
             row.add_prefix(
                 build_async_thumbnail(
                     game.get("box_art_url", ""),
-                    paths.game_art_path(game["id"]),
                     width=54,
                     height=72,
                     fallback_icon="applications-games-symbolic",
@@ -632,7 +623,7 @@ class DiscoverPage(_DiscoverBasePage):
     def _begin_search(
         self, text: str, *, after, append: bool, force: bool = False
     ) -> None:
-        if self.twitch is None:
+        if not self.service.configured:
             self._set_content(
                 _message_page(
                     _("Twitch API is not configured"),
@@ -653,7 +644,9 @@ class DiscoverPage(_DiscoverBasePage):
                 else 0.0
             )
             if not force:
-                cached = self._cached_search(key)
+                cached = self.service.cached_search(
+                    text, limit=DISCOVER_PAGE_SIZE, after=after
+                )
                 if cached is not None:
                     channels, cursor = cached
                     self._search_generation += 1
@@ -668,7 +661,9 @@ class DiscoverPage(_DiscoverBasePage):
                         )
                     return
         elif not force:
-            cached = self._cached_search(key)
+            cached = self.service.cached_search(
+                text, limit=DISCOVER_PAGE_SIZE, after=after
+            )
             if cached is not None:
                 channels, cursor = cached
                 self._search_generation += 1
@@ -694,8 +689,11 @@ class DiscoverPage(_DiscoverBasePage):
             self._set_content(_loading_page(_("Searching channels…")))
 
         run_in_background(
-            lambda: self.twitch.search_channels(
-                text, limit=DISCOVER_PAGE_SIZE, after=after
+            lambda: self.service.search_channels(
+                text,
+                limit=DISCOVER_PAGE_SIZE,
+                after=after,
+                force=force,
             ),
             on_done=lambda result: self._on_search_loaded(
                 gen, append, key, result
@@ -706,25 +704,6 @@ class DiscoverPage(_DiscoverBasePage):
             name="discover-search",
         )
 
-    def _cached_search(self, key):
-        entry = self._search_cache.get(key)
-        if entry is None:
-            return None
-        cached_at, channels, cursor = entry
-        if monotonic() - cached_at > DISCOVER_SEARCH_TTL:
-            self._search_cache.pop(key, None)
-            return None
-        return [dict(channel) for channel in channels], cursor
-
-    def _store_search(self, key, channels, cursor) -> None:
-        self._search_cache[key] = (
-            monotonic(),
-            [dict(channel) for channel in channels],
-            cursor,
-        )
-        if len(self._search_cache) > 32:
-            self._search_cache.pop(next(iter(self._search_cache)))
-
     def _on_search_loaded(
         self, gen: int, append: bool, key, result
     ) -> None:
@@ -733,7 +712,6 @@ class DiscoverPage(_DiscoverBasePage):
         if gen != self._search_generation or self._destroyed:
             return
         channels, cursor = result
-        self._store_search(key, channels, cursor)
         self._search_loading_more = False
         if append:
             self._search_channels.extend(channels)
@@ -831,7 +809,7 @@ class CategoryPage(_DiscoverBasePage):
 
     _refresh_tooltip = _("Refresh streams")
 
-    def __init__(self, parent, game_id: str, game_name: str, twitch, player):
+    def __init__(self, parent, game_id: str, game_name: str, service, player):
         self.game_id = game_id
         self.game_name = game_name
         self._request_gen = 0
@@ -841,7 +819,7 @@ class CategoryPage(_DiscoverBasePage):
         self._show_more_row: Gtk.ListBoxRow | None = None
         self._loading_row: Gtk.ListBoxRow | None = None
 
-        super().__init__(parent, game_name, twitch, player)
+        super().__init__(parent, game_name, service, player)
         self._load_page(reset=True)
 
     def _on_destroyed(self) -> None:
@@ -853,7 +831,7 @@ class CategoryPage(_DiscoverBasePage):
     # ── Data loading ─────────────────────────────────────────
 
     def _load_page(self, reset: bool, force: bool = False) -> None:
-        if self.twitch is None:
+        if not self.service.configured:
             self._loading = False
             self._list_box = None
             self._set_content(
@@ -885,7 +863,7 @@ class CategoryPage(_DiscoverBasePage):
             self._append_loading_row()
 
         run_in_background(
-            lambda: self.twitch.get_streams_by_game(
+            lambda: self.service.get_streams_by_game(
                 self.game_id,
                 limit=DISCOVER_PAGE_SIZE,
                 after=cursor,

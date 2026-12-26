@@ -197,6 +197,34 @@
             </child>
           </object>
         </child>
+
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Storage</property>
+            <child>
+              <object class="AdwActionRow">
+                <property name="title" translatable="yes">Clear Cache</property>
+                <property
+                                    name="subtitle"
+                                    translatable="yes"
+                                >Remove cached stream data, metadata and images</property>
+                <child>
+                  <object class="GtkButton" id="clear_cache_button">
+                    <property name="valign">center</property>
+                    <property name="icon-name">user-trash-symbolic</property>
+                    <property
+                                            name="tooltip-text"
+                                            translatable="yes"
+                                        >Clear Cache</property>
+                    <style>
+                      <class name="flat" />
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
       </object>
     </child>
 

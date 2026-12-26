@@ -24,6 +24,7 @@ from __future__ import annotations
 from gi.repository import Gtk
 
 from .config import THUMBNAIL_HEIGHT, THUMBNAIL_ICON_SIZE
+from .image_cache import image_cache
 
 THUMBNAIL_ICON = "camera-video-symbolic"
 _APP_CSS_LOADED = False
@@ -71,7 +72,7 @@ def replace_box_child(container: Gtk.Box, child: Gtk.Widget) -> None:
 
 def build_thumbnail_image(path) -> Gtk.Picture:
     """A cover-fitted picture for a cached thumbnail file."""
-    picture = Gtk.Picture.new_for_filename(str(path))
+    picture = Gtk.Picture.new_for_paintable(image_cache.load_texture(path))
     picture.set_content_fit(Gtk.ContentFit.COVER)
     picture.set_hexpand(True)
     picture.set_vexpand(True)

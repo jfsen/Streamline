@@ -59,6 +59,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
     low_latency_switch = Gtk.Template.Child()
     export_button = Gtk.Template.Child()
     import_button = Gtk.Template.Child()
+    clear_cache_button = Gtk.Template.Child()
 
     # Template children — Chat page
     chat_alternating_bg_switch = Gtk.Template.Child()
@@ -173,9 +174,10 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             )
         self._sync_visibility(settings, None)
 
-        # ── Export / Import ──
+        # ── Export / Import / Cache ──
         self.export_button.connect("clicked", self._on_export_clicked)
         self.import_button.connect("clicked", self._on_import_clicked)
+        self.clear_cache_button.connect("clicked", self._on_clear_cache_clicked)
 
     # ── Teardown ─────────────────────────────────────────────
 
@@ -233,6 +235,12 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         parent = getattr(self, "parent", None)
         if parent is not None and hasattr(parent, "show_toast"):
             parent.show_toast(message, 4)
+
+    def _on_clear_cache_clicked(self, _button):
+        parent = getattr(self, "parent", None)
+        if parent is not None and hasattr(parent, "clear_caches"):
+            parent.clear_caches()
+            self._toast(_("Cache cleared"))
 
     # ── Export streamers ─────────────────────────────────────
 

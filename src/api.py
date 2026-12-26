@@ -35,18 +35,15 @@ from time import monotonic
 import requests
 from gi.repository import GLib
 
-from . import paths
-from .cache import write_bytes_atomic
 from .config import (
     DISCOVER_PAGE_SIZE,
-    DISCOVER_STREAMS_TTL,
-    DISCOVER_TOP_GAMES_TTL,
     TWITCH_STREAMS_TIMEOUT,
     TWITCH_TOKEN_TIMEOUT,
     TWITCH_USERS_TIMEOUT,
     TWITCH_VODS_TIMEOUT,
     VOD_FETCH_LIMIT,
 )
+from .image_cache import image_cache
 from .twitch_cache import StreamsCache, TokenCache, UserCache
 
 # ── Twitch API endpoints ───────────────────────────────────
@@ -76,13 +73,6 @@ class TwitchAPI:
         self._token_cache = TokenCache()
         self._users = UserCache()
         self._streams = StreamsCache()
-
-        # Short-lived Discover caches so reopening pages does not re-hit
-        # the Helix API.  Explicit refreshes pass force=True.
-        self._top_games_cache: tuple[float, int, list[dict]] | None = None
-        self._game_streams_cache: dict[
-            tuple[str, int], tuple[float, list[dict], str | None]
-        ] = {}
 
     # ── Token lifecycle ──────────────────────────────────────
 
@@ -182,43 +172,27 @@ class TwitchAPI:
 
     # ── Avatars ──────────────────────────────────────────────
 
-    @staticmethod
-    def _download_avatar(url: str, login: str) -> str | None:
-        path = paths.avatar_path(login)
-        try:
-            response = requests.get(url, timeout=10)
-            response.raise_for_status()
-            if write_bytes_atomic(path, response.content):
-                logger.debug("Cached avatar for %s", login)
-                return str(path)
-        except Exception:
-            logger.warning("Failed to download avatar for %s", login)
-        return None
-
     def download_avatars_background(self, logins, on_done):
-        """Download avatars in a background thread.
+        """Download avatars via the shared image cache.
 
         Calls ``on_done(login, path)`` on the main thread for each
         successful download (or already-cached avatar).
         """
         cache = self.user_cache
-        entries = []
         for login in logins:
             url = cache.get(login, {}).get("profile_image_url", "")
-            if url:
-                entries.append((login, url))
+            if not url:
+                continue
+            path = image_cache.path_for(url, 96, 96)
+            if path.exists():
+                GLib.idle_add(on_done, login, str(path))
+                continue
 
-        def _download():
-            for login, url in entries:
-                path = paths.avatar_path(login)
-                if path.exists():
-                    GLib.idle_add(on_done, login, str(path))
-                    continue
-                result = self._download_avatar(url, login)
+            def _done(result, login=login):
                 if result is not None:
-                    GLib.idle_add(on_done, login, result)
+                    on_done(login, str(result))
 
-        threading.Thread(target=_download, daemon=True, name="avatars").start()
+            image_cache.request(url, 96, 96, _done)
 
     # ── Streams cache access ─────────────────────────────────
 
@@ -233,6 +207,16 @@ class TwitchAPI:
     def remember_live_stream(self, username: str, info: dict) -> None:
         """Persist a known live stream status in the streams cache."""
         self._streams.mark_online(username, info)
+
+    def clear_caches(self) -> None:
+        """Clear in-memory and disk-backed API caches."""
+        with self._token_lock:
+            self.access_token = None
+            self.token_expires_at = None
+            self._token_loaded = False
+            self._token_cache.clear()
+        self._users.clear()
+        self._streams.invalidate()
 
     # ── API calls ────────────────────────────────────────────
 
@@ -385,17 +369,10 @@ class TwitchAPI:
             return channels, self._cursor_from(data)
 
     def get_top_games(
-        self, limit: int = DISCOVER_PAGE_SIZE, *, force: bool = False
+        self, limit: int = DISCOVER_PAGE_SIZE
     ) -> list[dict]:
         """Return the current top Twitch categories."""
         with self._fetch_lock:
-            if not force and self._top_games_cache is not None:
-                cached_at, cached_limit, cached = self._top_games_cache
-                if (
-                    cached_limit >= limit
-                    and monotonic() - cached_at < DISCOVER_TOP_GAMES_TTL
-                ):
-                    return [dict(game) for game in cached[:limit]]
             try:
                 response = self._request_with_auth(
                     "GET",
@@ -419,29 +396,16 @@ class TwitchAPI:
                         "box_art_url": game.get("box_art_url") or "",
                     }
                 )
-            self._top_games_cache = (monotonic(), limit, games)
-            return [dict(game) for game in games]
+            return games
 
     def get_streams_by_game(
         self,
         game_id: str,
         limit: int = DISCOVER_PAGE_SIZE,
         after: str | None = None,
-        *,
-        force: bool = False,
     ) -> tuple[list[dict], str | None]:
         """Fetch live streams for a category; returns ``(streams, cursor)``."""
         with self._fetch_lock:
-            cache_key = (game_id, limit)
-            if after is None and not force:
-                cached = self._game_streams_cache.get(cache_key)
-                if cached is not None:
-                    cached_at, cached_streams, cached_cursor = cached
-                    if monotonic() - cached_at < DISCOVER_STREAMS_TTL:
-                        return (
-                            [dict(stream) for stream in cached_streams],
-                            cached_cursor,
-                        )
             params = {"game_id": game_id, "first": limit}
             if after:
                 params["after"] = after
@@ -483,14 +447,7 @@ class TwitchAPI:
                 }
             if updates:
                 self._users.merge(updates)
-            cursor = self._cursor_from(data)
-            if after is None:
-                self._game_streams_cache[cache_key] = (
-                    monotonic(),
-                    [dict(stream) for stream in streams],
-                    cursor,
-                )
-            return streams, cursor
+            return streams, self._cursor_from(data)
 
     def get_users(self, logins):
         """Fetch user IDs, display names and avatar URLs for *logins*.

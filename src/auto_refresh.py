@@ -28,6 +28,7 @@ from gi.repository import Gio, GLib
 from PIL import Image, ImageDraw
 
 from . import paths
+from .image_cache import image_cache
 from .tasks import run_in_background
 
 _ = gettext.gettext
@@ -209,8 +210,14 @@ class AutoRefresher:
         # Include the streamer's avatar via BytesIcon so the XDG portal can
         # render it inside Flatpak.  Clipped in memory; cache untouched.
         if len(streamers) == 1:
-            avatar_path = paths.avatar_path(streamers[0])
-            if avatar_path.exists():
+            login = streamers[0]
+            avatar_url = cache.get(login, {}).get("profile_image_url", "")
+            avatar_path = (
+                image_cache.path_for(avatar_url, 96, 96)
+                if avatar_url
+                else None
+            )
+            if avatar_path is not None and avatar_path.exists():
                 try:
                     png_bytes = self._circular_avatar_bytes(avatar_path)
                     icon = Gio.BytesIcon.new(GLib.Bytes.new(png_bytes))

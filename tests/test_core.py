@@ -281,6 +281,21 @@ class TwitchApiCacheTests(unittest.TestCase):
             self.assertEqual(cache.cache["a"]["profile_image_url"], "u")
             self.assertIn("b", cache.cache)
 
+    def test_user_cache_schema_roundtrip_and_legacy_flat_format(self):
+        from src.twitch_cache import UserCache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "users.json"
+            cache = UserCache(path)
+            cache.merge({"a": {"id": "1"}})
+            self.assertEqual(UserCache(path).cache, {"a": {"id": "1"}})
+
+            JsonFile(path).write({"schema": 999, "users": {"a": {"id": "1"}}})
+            self.assertEqual(UserCache(path).cache, {})
+
+            JsonFile(path).write({"a": {"id": "2"}})
+            self.assertEqual(UserCache(path).cache, {"a": {"id": "2"}})
+
 
 class FakeDiscoverUsers:
     def __init__(self):
@@ -306,8 +321,6 @@ class DiscoverApiTests(unittest.TestCase):
         api.client_id = "client"
         api._fetch_lock = threading.RLock()
         api._users = FakeDiscoverUsers()
-        api._top_games_cache = None
-        api._game_streams_cache = {}
         api._request_with_auth = mock.Mock()
         return api
 
@@ -374,7 +387,7 @@ class DiscoverApiTests(unittest.TestCase):
             ],
         )
 
-    def test_top_games_are_cached_and_force_refreshes(self):
+    def test_top_games_parse_response(self):
         api = self._api()
         api._request_with_auth.return_value = FakeResponse(
             {
@@ -403,20 +416,7 @@ class DiscoverApiTests(unittest.TestCase):
         self.assertTrue(args[1].endswith("/games/top"))
         self.assertEqual(kwargs["params"], {"first": 5})
 
-        games[0]["name"] = "Mutated"
-        self.assertEqual(api.get_top_games(limit=5)[0]["name"], "Game One")
-        self.assertEqual(len(api.get_top_games(limit=1)), 1)
-        self.assertEqual(api._request_with_auth.call_count, 1)
-
-        api._request_with_auth.return_value = FakeResponse(
-            {"data": [{"id": "2", "name": "Two", "box_art_url": ""}]}
-        )
-        api.get_top_games(limit=10)
-        self.assertEqual(api._request_with_auth.call_count, 2)
-        api.get_top_games(limit=10, force=True)
-        self.assertEqual(api._request_with_auth.call_count, 3)
-
-    def test_category_streams_parse_cache_and_paginate(self):
+    def test_category_streams_parse_and_paginate(self):
         api = self._api()
         api._request_with_auth.return_value = FakeResponse(
             {
@@ -462,11 +462,6 @@ class DiscoverApiTests(unittest.TestCase):
             [{"cellbit": {"id": "999", "name": "Cellbit"}}],
         )
 
-        cached_streams, cached_cursor = api.get_streams_by_game("game1", limit=10)
-        self.assertEqual(cached_streams, streams)
-        self.assertEqual(cached_cursor, "c1")
-        self.assertEqual(api._request_with_auth.call_count, 1)
-
         api._request_with_auth.return_value = FakeResponse(
             {"data": [], "pagination": {}}
         )
@@ -477,8 +472,225 @@ class DiscoverApiTests(unittest.TestCase):
         self.assertIsNone(next_cursor)
         self.assertEqual(api._request_with_auth.call_count, 2)
 
-        api.get_streams_by_game("game1", limit=10, force=True)
-        self.assertEqual(api._request_with_auth.call_count, 3)
+
+class FakeDiscoverTwitch:
+    def __init__(self):
+        self.top_calls = []
+        self.search_calls = []
+        self.stream_calls = []
+        self.games = [
+            {"id": "1", "name": "One", "box_art_url": "a-{width}x{height}.jpg"},
+            {"id": "2", "name": "Two", "box_art_url": "b-{width}x{height}.jpg"},
+            {"id": "3", "name": "Three", "box_art_url": "c-{width}x{height}.jpg"},
+        ]
+        self.search_result = (
+            [
+                {
+                    "login": "shroud",
+                    "name": "shroud",
+                    "game": "Valorant",
+                    "title": "Live",
+                    "live": True,
+                    "started_at": None,
+                    "thumbnail_url": "https://img/a.png",
+                }
+            ],
+            "next",
+        )
+        self.stream_result = (
+            [
+                {
+                    "login": "cellbit",
+                    "name": "Cellbit",
+                    "game": "Game",
+                    "title": "Live",
+                    "viewers": 10,
+                    "started_at": None,
+                    "thumbnail_url": "https://img/s.jpg",
+                    "language": "en",
+                    "live": True,
+                }
+            ],
+            "c1",
+        )
+
+    def get_top_games(self, limit):
+        self.top_calls.append(limit)
+        return [dict(g) for g in self.games[:limit]]
+
+    def search_channels(self, query, limit=20, after=None, live_only=False):
+        self.search_calls.append((query, limit, after, live_only))
+        return [dict(c) for c in self.search_result[0]], self.search_result[1]
+
+    def get_streams_by_game(self, game_id, limit=20, after=None):
+        self.stream_calls.append((game_id, limit, after))
+        return [dict(s) for s in self.stream_result[0]], self.stream_result[1]
+
+
+class DiscoverServiceTests(unittest.TestCase):
+    def test_top_games_disk_cache_and_force(self):
+        from src.discover_service import DiscoverService
+
+        with tempfile.TemporaryDirectory() as tmp:
+            twitch = FakeDiscoverTwitch()
+            service = DiscoverService(twitch, cache_dir=Path(tmp))
+            games = service.get_top_games(limit=2)
+            self.assertEqual([g["id"] for g in games], ["1", "2"])
+            games[0]["name"] = "Mutated"
+            self.assertEqual(service.get_top_games(limit=2)[0]["name"], "One")
+            self.assertEqual(len(service.get_top_games(limit=1)), 1)
+            self.assertEqual(twitch.top_calls, [2])
+
+            other = FakeDiscoverTwitch()
+            persisted = DiscoverService(other, cache_dir=Path(tmp))
+            self.assertEqual(persisted.get_top_games(limit=2)[0]["name"], "One")
+            self.assertEqual(other.top_calls, [])
+
+            service.get_top_games(limit=2, force=True)
+            self.assertEqual(twitch.top_calls, [2, 2])
+
+    def test_search_cache_is_normalized_bounded_and_clearable(self):
+        from src.discover_service import DiscoverService
+
+        with tempfile.TemporaryDirectory() as tmp:
+            twitch = FakeDiscoverTwitch()
+            service = DiscoverService(twitch, cache_dir=Path(tmp))
+            channels, cursor = service.search_channels("Shroud", limit=5)
+            self.assertEqual(channels[0]["login"], "shroud")
+            self.assertEqual(cursor, "next")
+            self.assertEqual(len(twitch.search_calls), 1)
+
+            channels[0]["login"] = "mutated"
+            cached = service.cached_search("shroud", limit=5)
+            self.assertEqual(cached[0][0]["login"], "shroud")
+            service.search_channels("shroud", limit=5)
+            self.assertEqual(len(twitch.search_calls), 1)
+
+            service.search_channels("shroud", limit=5, force=True)
+            self.assertEqual(len(twitch.search_calls), 2)
+            service.clear_memory()
+            service.search_channels("shroud", limit=5)
+            self.assertEqual(len(twitch.search_calls), 3)
+
+    def test_category_streams_disk_cache_pagination_and_force(self):
+        from src.discover_service import DiscoverService
+
+        with tempfile.TemporaryDirectory() as tmp:
+            twitch = FakeDiscoverTwitch()
+            service = DiscoverService(twitch, cache_dir=Path(tmp))
+            streams, cursor = service.get_streams_by_game("game1", limit=10)
+            self.assertEqual(streams[0]["login"], "cellbit")
+            self.assertEqual(cursor, "c1")
+            service.get_streams_by_game("game1", limit=10)
+            self.assertEqual(len(twitch.stream_calls), 1)
+
+            other = FakeDiscoverTwitch()
+            persisted = DiscoverService(other, cache_dir=Path(tmp))
+            self.assertEqual(
+                persisted.get_streams_by_game("game1", limit=10)[0][0]["login"],
+                "cellbit",
+            )
+            self.assertEqual(other.stream_calls, [])
+
+            service.get_streams_by_game("game1", limit=10, after="c1")
+            self.assertEqual(len(twitch.stream_calls), 2)
+            service.get_streams_by_game("game1", limit=10, force=True)
+            self.assertEqual(len(twitch.stream_calls), 3)
+
+
+class TtlCacheTests(unittest.TestCase):
+    def test_memory_ttl_expiry_lru_and_invalidate(self):
+        from src.cache import MemoryTtlCache
+
+        now = [0.0]
+        cache = MemoryTtlCache(ttl=10, max_entries=2, clock=lambda: now[0])
+        cache.set("a", 1)
+        cache.set("b", 2)
+        self.assertEqual(cache.get("a"), 1)
+        cache.set("c", 3)  # evicts "b"
+        self.assertIsNone(cache.get("b"))
+        self.assertEqual(cache.get("a"), 1)
+        self.assertEqual(cache.get("c"), 3)
+        now[0] = 10.0
+        self.assertIsNone(cache.get("a"))
+        cache.set("d", 4)
+        cache.invalidate("d")
+        self.assertIsNone(cache.get("d"))
+
+    def test_json_ttl_cache_schema_and_invalidate(self):
+        from src.cache import JsonTtlCache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache.json"
+            cache = JsonTtlCache(path, 60)
+            self.assertTrue(cache.set({"value": 1}))
+            self.assertEqual(cache.get(), {"value": 1})
+            stored = JsonFile(path).read()
+            self.assertEqual(stored["schema"], 1)
+            stored["schema"] = 999
+            JsonFile(path).write(stored)
+            self.assertIsNone(cache.get())
+            cache.invalidate()
+            self.assertFalse(path.exists())
+
+
+class ImageCacheTests(unittest.TestCase):
+    def test_cache_key_uses_resolved_url(self):
+        from src import paths
+        from src.image_cache import path_for
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(paths, "images_dir", return_value=Path(tmp)):
+                first = path_for(
+                    "https://img/{width}x{height}.png", 640, 360
+                )
+                second = path_for(
+                    "https://img/{width}x{height}.png", 640, 360
+                )
+                other_size = path_for(
+                    "https://img/{width}x{height}.png", 320, 180
+                )
+                other_url = path_for(
+                    "https://img/other-{width}x{height}.png", 640, 360
+                )
+                fixed_a = path_for("https://img/avatar.png", 96, 96)
+                fixed_b = path_for("https://img/avatar.png", 48, 48)
+                self.assertEqual(first, second)
+                self.assertNotEqual(first, other_size)
+                self.assertNotEqual(first, other_url)
+                self.assertEqual(fixed_a, fixed_b)
+                self.assertEqual(first.suffix, ".png")
+                self.assertEqual(first.parent, Path(tmp))
+
+    def test_prune_removes_old_and_least_recent(self):
+        import os
+        from time import time
+
+        from src import paths
+        from src.image_cache import ImageCache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old = root / "old.jpg"
+            new = root / "new.jpg"
+            old.write_bytes(b"x" * 10)
+            new.write_bytes(b"y" * 10)
+            old_time = time() - 1000
+            os.utime(old, (old_time, old_time))
+            cache = ImageCache(max_workers=1)
+            with mock.patch.object(paths, "images_dir", return_value=root):
+                self.assertEqual(
+                    cache.prune(max_bytes=15, max_age_seconds=None), 1
+                )
+                self.assertFalse(old.exists())
+                self.assertTrue(new.exists())
+
+                old.write_bytes(b"x" * 10)
+                os.utime(old, (old_time, old_time))
+                self.assertEqual(
+                    cache.prune(max_bytes=1000, max_age_seconds=100), 1
+                )
+                self.assertFalse(old.exists())
 
 
 class ThumbnailCropTests(unittest.TestCase):
@@ -488,7 +700,7 @@ class ThumbnailCropTests(unittest.TestCase):
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
 
-        from src.thumbnails import _crop_to_aspect
+        from src.image_cache import crop_to_aspect as _crop_to_aspect
 
         with tempfile.TemporaryDirectory() as tmp:
             for source_size in ((40, 30), (30, 40), (50, 50)):
