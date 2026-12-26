@@ -38,6 +38,7 @@ from gi.repository import GLib
 from .config import (
     AVATAR_FETCH_SIZE,
     DISCOVER_PAGE_SIZE,
+    DISCOVER_TOP_CATEGORIES_LIMIT,
     TWITCH_STREAMS_TIMEOUT_SECONDS,
     TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS,
     TWITCH_TOKEN_TIMEOUT_SECONDS,
@@ -386,7 +387,7 @@ class TwitchAPI:
             return channels, self._cursor_from(data)
 
     def get_top_games(
-        self, limit: int = DISCOVER_PAGE_SIZE
+        self, limit: int = DISCOVER_TOP_CATEGORIES_LIMIT
     ) -> list[dict]:
         """Return the current top Twitch categories."""
         with self._fetch_lock:

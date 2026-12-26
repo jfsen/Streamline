@@ -36,6 +36,7 @@ from .config import (
     DISCOVER_AVATAR_SIZE,
     DISCOVER_PAGE_SIZE,
     DISCOVER_SEARCH_MAX_WIDTH,
+    DISCOVER_TOP_CATEGORIES_LIMIT,
     SEARCH_DEBOUNCE_MS,
     STREAM_THUMBNAIL_STALE_SECONDS,
     THUMBNAIL_DISPLAY_HEIGHT,
@@ -544,7 +545,7 @@ class DiscoverPage(_DiscoverBasePage):
         self._set_content(_loading_page(_("Loading top categories…")))
         run_in_background(
             lambda: self.service.get_top_games(
-                limit=DISCOVER_PAGE_SIZE, force=force
+                limit=DISCOVER_TOP_CATEGORIES_LIMIT, force=force
             ),
             on_done=lambda games: self._on_games_loaded(gen, games),
             on_error=lambda exc: self._on_games_error(gen, exc),

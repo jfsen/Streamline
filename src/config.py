@@ -132,7 +132,8 @@ VOD_REFRESH_COOLDOWN_SECONDS = 60
 
 # ── Discover ───────────────────────────────────────────────
 
-DISCOVER_PAGE_SIZE = 20
+DISCOVER_PAGE_SIZE = 20  # search and category stream page size
+DISCOVER_TOP_CATEGORIES_LIMIT = 30  # categories shown on Discover home
 DISCOVER_SEARCH_MAX_WIDTH = 520  # centered max width in px
 SEARCH_DEBOUNCE_MS = 350
 DISCOVER_SEARCH_CACHE_ENTRIES = 32

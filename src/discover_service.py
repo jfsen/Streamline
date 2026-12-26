@@ -33,6 +33,7 @@ from .config import (
     DISCOVER_CATEGORY_STREAMS_TTL_SECONDS,
     DISCOVER_PAGE_SIZE,
     DISCOVER_SEARCH_CACHE_ENTRIES,
+    DISCOVER_TOP_CATEGORIES_LIMIT,
     DISCOVER_SEARCH_TTL_SECONDS,
     DISCOVER_TOP_GAMES_TTL_SECONDS,
 )
@@ -68,7 +69,7 @@ class DiscoverService:
     # ── Top categories ───────────────────────────────────────
 
     def get_top_games(
-        self, limit: int = DISCOVER_PAGE_SIZE, *, force: bool = False
+        self, limit: int = DISCOVER_TOP_CATEGORIES_LIMIT, *, force: bool = False
     ) -> list[dict]:
         if self.twitch is None:
             raise RuntimeError("Twitch API is not configured")
