@@ -80,6 +80,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
     # Template children — Refresh
     auto_refresh_switch = Gtk.Template.Child()
     auto_refresh_interval_row = Gtk.Template.Child()
+    live_notifications_switch = Gtk.Template.Child()
 
     def __init__(self, parent, **kwargs):
         super().__init__(**kwargs)
@@ -157,6 +158,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
                 self.chat_highlight_broadcaster_switch,
             ),
             ("auto-refresh", self.auto_refresh_switch),
+            ("live-notifications", self.live_notifications_switch),
         ):
             settings.bind(key, row, "active", Gio.SettingsBindFlags.DEFAULT)
             self._bindings.append((row, "active"))

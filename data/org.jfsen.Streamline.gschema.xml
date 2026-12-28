@@ -110,5 +110,23 @@
             <description
             >Seconds between automatic stream refreshes (180, 300, 600, or 900)</description>
         </key>
+        <key name="live-notifications" type="b">
+            <default>true</default>
+            <summary>Live notifications</summary>
+            <description
+            >Notify when followed streamers go live; per-streamer notification choices in streamer menus still apply</description>
+        </key>
+        <key name="muted-streamers" type="as">
+            <default>[]</default>
+            <summary>Muted streamers</summary>
+            <description
+            >Streamers muted when the global live notifications setting is enabled</description>
+        </key>
+        <key name="notify-streamers" type="as">
+            <default>[]</default>
+            <summary>Notify-only streamers</summary>
+            <description
+            >Streamers that still notify when the global live notifications setting is disabled</description>
+        </key>
     </schema>
 </schemalist>

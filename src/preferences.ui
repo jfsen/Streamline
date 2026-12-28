@@ -119,6 +119,24 @@
 
         <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Notifications</property>
+            <child>
+              <object class="AdwSwitchRow" id="live_notifications_switch">
+                <property
+                                    name="title"
+                                    translatable="yes"
+                                >Live Notifications</property>
+                <property
+                                    name="subtitle"
+                                    translatable="yes"
+                                >Notify when followed streamers go live. Per-streamer choices in streamer menus still apply.</property>
+              </object>
+            </child>
+          </object>
+        </child>
+
+        <child>
+          <object class="AdwPreferencesGroup">
             <property name="title" translatable="yes">Quality</property>
             <child>
               <object class="AdwComboRow" id="quality_row">

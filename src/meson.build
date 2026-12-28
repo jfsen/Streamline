@@ -42,6 +42,7 @@ streamline_sources = [
     'formatting.py',
     'image_cache.py',
     'main.py',
+    'notifications.py',
     'paths.py',
     'player.py',
     'preferences.py',

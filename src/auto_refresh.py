@@ -30,6 +30,7 @@ from PIL import Image, ImageDraw
 from . import paths
 from .config import AUTO_REFRESH_RETRY_DELAY_MS, AVATAR_FETCH_SIZE
 from .image_cache import image_cache
+from .notifications import filter_notifiable
 from .tasks import run_in_background
 
 _ = gettext.gettext
@@ -164,6 +165,7 @@ class AutoRefresher:
             new_online = [s for s in online if s.lower() not in known]
         else:
             new_online = []
+        new_online = filter_notifiable(w.settings, new_online)
         w.update_action_rows(online, offline, info)
         w.has_stream_data = True
         w.start_avatar_downloads(online, offline)

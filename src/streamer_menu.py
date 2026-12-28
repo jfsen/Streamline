@@ -25,6 +25,8 @@ import gettext
 
 from gi.repository import Gtk
 
+from .notifications import should_notify, toggle_notification
+
 _ = gettext.gettext
 
 
@@ -80,12 +82,34 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
     chat_row.add_controller(chat_click)
     listbox.append(chat_row)
 
-    # ── Show VODs / Unfollow ──
+    # ── Show VODs / Notifications / Unfollow ──
     listbox.append(
         make_plain_menu_row(
             _("Show VODs"), _activate(lambda: window.show_vods_page(streamer))
         )
     )
+
+    notify_row = Gtk.ListBoxRow()
+    notify_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    notify_label = Gtk.Label(label=_("Notifications"), xalign=0)
+    notify_label.set_margin_start(12)
+    notify_label.set_margin_end(12)
+    notify_label.set_margin_top(4)
+    notify_label.set_margin_bottom(4)
+    notify_label.set_hexpand(True)
+    notify_box.append(notify_label)
+    notify_check = Gtk.Image.new_from_icon_name("object-select-symbolic")
+    notify_check.set_margin_end(12)
+    notify_box.append(notify_check)
+    notify_row.set_child(notify_box)
+    notify_click = Gtk.GestureClick.new()
+    notify_click.connect(
+        "released",
+        _activate(lambda: toggle_notification(window.settings, streamer)),
+    )
+    notify_row.add_controller(notify_click)
+    listbox.append(notify_row)
+
     listbox.append(
         make_plain_menu_row(
             _("Unfollow"), _activate(lambda: window.unfollow_streamer(streamer))
@@ -94,15 +118,16 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
 
     popover.set_child(listbox)
 
-    def _sync_chat_row(popover):
+    def _sync_rows(popover):
         if not popover.get_visible():
             return
         chat_open = window.has_chat(streamer)
         chat_label.set_sensitive(not chat_open)
         detach_btn.set_sensitive(not chat_open)
         overlay_btn.set_sensitive(not chat_open)
+        notify_check.set_visible(should_notify(window.settings, streamer))
 
-    popover.connect("notify::visible", lambda p, *_: _sync_chat_row(p))
+    popover.connect("notify::visible", lambda p, *_: _sync_rows(p))
     return popover
 
 

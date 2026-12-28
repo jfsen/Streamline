@@ -14,19 +14,31 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from gi.repository import GLib
+
 from src.cache import JsonFile, read_bytes, write_bytes_atomic
 from src.formatting import calculate_uptime, format_date, format_duration
+from src.notifications import (
+    filter_notifiable,
+    should_notify,
+    toggle_notification,
+)
 from src.streamers import StreamerService, parse_usernames
 
 
 class FakeSettings:
     """Minimal Gio.Settings stand-in for streamer and CLI tests."""
 
-    def __init__(self, streamers=None):
+    def __init__(self, streamers=None, booleans=None):
         self.values = {"streamers": list(streamers or [])}
+        if booleans:
+            self.values.update(booleans)
 
     def get_strv(self, key):
         return list(self.values.get(key, []))
+
+    def get_boolean(self, key):
+        return bool(self.values.get(key, False))
 
     def set_value(self, key, variant):
         self.values[key] = variant.unpack()
@@ -156,6 +168,68 @@ class StreamerServiceTests(unittest.TestCase):
     def test_validate_without_api_accepts_names(self):
         service = StreamerService(FakeSettings())
         self.assertEqual(service.validate(["x"]), (["x"], [], False))
+
+
+class NotificationTests(unittest.TestCase):
+    @staticmethod
+    def _settings(global_on=True, muted=None, notify=None):
+        return FakeSettings(
+            booleans={
+                "live-notifications": global_on,
+                "muted-streamers": list(muted or []),
+                "notify-streamers": list(notify or []),
+            }
+        )
+
+    def test_should_notify_global_on_uses_mutes(self):
+        settings = self._settings(muted=["Alice"])
+        self.assertFalse(should_notify(settings, "alice"))
+        self.assertTrue(should_notify(settings, "bob"))
+
+    def test_should_notify_global_off_uses_allow_list(self):
+        settings = self._settings(global_on=False, notify=["Bob"])
+        self.assertTrue(should_notify(settings, "bob"))
+        self.assertFalse(should_notify(settings, "alice"))
+
+    def test_filter_notifiable(self):
+        settings = self._settings(muted=["Alice"])
+        self.assertEqual(
+            filter_notifiable(settings, ["alice", "Bob", "carol"]),
+            ["Bob", "carol"],
+        )
+        settings = self._settings(global_on=False, notify=["Bob"])
+        self.assertEqual(
+            filter_notifiable(settings, ["alice", "Bob", "carol"]),
+            ["Bob"],
+        )
+
+    def test_toggle_global_on(self):
+        settings = self._settings()
+        self.assertFalse(toggle_notification(settings, "Alice"))
+        self.assertEqual(settings.values["muted-streamers"], ["alice"])
+        self.assertEqual(settings.values["notify-streamers"], [])
+        self.assertTrue(toggle_notification(settings, "Alice"))
+        self.assertEqual(settings.values["muted-streamers"], [])
+
+    def test_toggle_global_off(self):
+        settings = self._settings(global_on=False)
+        self.assertTrue(toggle_notification(settings, "Bob"))
+        self.assertEqual(settings.values["notify-streamers"], ["bob"])
+        self.assertEqual(settings.values["muted-streamers"], [])
+        self.assertFalse(toggle_notification(settings, "Bob"))
+        self.assertEqual(settings.values["notify-streamers"], [])
+
+    def test_overrides_survive_global_changes(self):
+        settings = self._settings()
+        toggle_notification(settings, "Alice")  # mute Alice
+        settings.set_value("live-notifications", GLib.Variant("b", False))
+        toggle_notification(settings, "Bob")  # enable Bob while global is off
+        settings.set_value("live-notifications", GLib.Variant("b", True))
+        self.assertFalse(should_notify(settings, "alice"))
+        self.assertTrue(should_notify(settings, "bob"))
+        settings.set_value("live-notifications", GLib.Variant("b", False))
+        self.assertFalse(should_notify(settings, "alice"))
+        self.assertTrue(should_notify(settings, "bob"))
 
 
 class StreamsCacheTests(unittest.TestCase):
