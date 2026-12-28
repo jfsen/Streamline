@@ -620,7 +620,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         row_info = {
             "game": info.get("game") or _("Unknown"),
             "title": info.get("title") or "",
-            "viewers": info.get("viewers", "N/A"),
+            "viewers": info.get("viewers", _("N/A")),
             "started_at": info.get("started_at"),
             "thumbnail_url": info.get("thumbnail_url", ""),
         }

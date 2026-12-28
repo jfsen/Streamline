@@ -8,6 +8,7 @@ src/app.py
 src/auto_refresh.py
 src/chat/chat_window.py
 src/chat/irc_client.py
+src/chat/message_view.py
 src/chat/page.py
 src/chat/roomstate.py
 src/cli.py

@@ -70,18 +70,18 @@ _HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 # Known badge names — only these are rendered from the IRC badges tag.
 # Keys are IRC badge IDs; values are the display name used in tooltips.
 _BADGE_NAMES = {
-    "broadcaster": "Broadcaster",
-    "moderator": "Moderator",
-    "vip": "VIP",
-    "subscriber": "Subscriber",
-    "founder": "Founder",
-    "partner": "Partner",
-    "staff": "Staff",
-    "admin": "Admin",
-    "global_mod": "Global Moderator",
-    "no_audio": "No Audio",
-    "no_video": "No Video",
-    "premium": "Free Subscription Tier",
+    "broadcaster": _("Broadcaster"),
+    "moderator": _("Moderator"),
+    "vip": _("VIP"),
+    "subscriber": _("Subscriber"),
+    "founder": _("Founder"),
+    "partner": _("Partner"),
+    "staff": _("Staff"),
+    "admin": _("Admin"),
+    "global_mod": _("Global Moderator"),
+    "no_audio": _("No Audio"),
+    "no_video": _("No Video"),
+    "premium": _("Free Subscription Tier"),
 }
 
 
@@ -376,12 +376,12 @@ class TwitchChat:
         if plan_id == "Prime":
             return "Prime"
         if plan_id in ("1000", "2000", "3000"):
-            return f"Tier {plan_id[0]}"
-        return "Tier 1"
+            return _("Tier {}").format(plan_id[0])
+        return _("Tier {}").format("1")
 
     def _build_sub_msg(self, tags: dict, is_resub: bool):
         """Build a subscription message from parsed USERNOTICE tags."""
-        name = tags.get("display-name") or "Someone"
+        name = tags.get("display-name") or _("Someone")
         tier = self._tier_label(tags.get("msg-param-sub-plan"))
 
         if not is_resub:
@@ -402,7 +402,9 @@ class TwitchChat:
 
     def _build_subgift_msg(self, tags: dict, is_anon: bool):
         """Build a gift-sub message from parsed USERNOTICE tags."""
-        recipient = tags.get("msg-param-recipient-display-name") or "Someone"
+        recipient = (
+            tags.get("msg-param-recipient-display-name") or _("Someone")
+        )
         tier = self._tier_label(tags.get("msg-param-sub-plan"))
 
         if is_anon:
@@ -411,7 +413,7 @@ class TwitchChat:
                     tier=tier, recipient=recipient
                 )
             )
-        gifter = tags.get("display-name") or "Someone"
+        gifter = tags.get("display-name") or _("Someone")
         return self._empty_msg(
             _("{gifter} gifted {tier} to {recipient}!").format(
                 gifter=gifter, tier=tier, recipient=recipient
@@ -437,7 +439,7 @@ class TwitchChat:
             viewers = _safe_int(raw_viewers)
             if viewers is not None and viewers < 10:
                 return None
-            name = tags.get("msg-param-displayName") or "Someone"
+            name = tags.get("msg-param-displayName") or _("Someone")
             return self._empty_msg(
                 _("{name} is raiding with {count} viewers!").format(
                     name=name, count=raw_viewers or "?"
@@ -447,7 +449,7 @@ class TwitchChat:
             return None
         if msg_id == "announcement":
             body = parts[1].split(" :", 1)[1] if " :" in parts[1] else ""
-            name = tags.get("display-name") or "Someone"
+            name = tags.get("display-name") or _("Someone")
             return self._empty_msg(_("📢 {name}: {body}").format(name=name, body=body))
         sys_msg = tags.get("system-msg")
         if sys_msg:
@@ -604,7 +606,7 @@ def _parse_badges(tag_value, badge_info_value=None):
         name, version = badge.split("/", 1)
         if name == "predictions":
             # Version is colour + tier, e.g. "blue-1", "pink-2".
-            result.append(["Prediction", f"{name}-{version}", None])
+            result.append([_("Prediction"), f"{name}-{version}", None])
             continue
         display = _BADGE_NAMES.get(name)
         if display:

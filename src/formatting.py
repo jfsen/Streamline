@@ -29,6 +29,25 @@ from datetime import datetime, timezone
 
 _ = gettext.gettext
 
+_MONTH_ABBREVIATIONS = (
+    _("Jan"),
+    _("Feb"),
+    _("Mar"),
+    _("Apr"),
+    _("May"),
+    _("Jun"),
+    _("Jul"),
+    _("Aug"),
+    _("Sep"),
+    _("Oct"),
+    _("Nov"),
+    _("Dec"),
+)
+
+
+def _month_day(date: datetime) -> str:
+    return f"{_MONTH_ABBREVIATIONS[date.month - 1]} {date.day:02d}"
+
 
 def format_date(date_str: str) -> str:
     """Format an ISO date string to a human-friendly relative time."""
@@ -37,7 +56,7 @@ def format_date(date_str: str) -> str:
     delta = now - date
 
     if delta.total_seconds() < 0:
-        return date.strftime("%b %d")
+        return _month_day(date)
 
     minutes = int(delta.total_seconds() // 60)
     if minutes < 1:
@@ -56,7 +75,7 @@ def format_date(date_str: str) -> str:
         weeks = days // 7
         return _("{}w ago").format(weeks)
 
-    return date.strftime("%b %d")
+    return _month_day(date)
 
 
 def format_duration(duration_str: str) -> str:

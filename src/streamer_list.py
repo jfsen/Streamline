@@ -216,7 +216,7 @@ class StreamerRowManager:
         is_online = role == "online-row"
         if is_online:
             row.add_css_class("online-row")
-            viewers = info.get("viewers", "N/A")
+            viewers = info.get("viewers", _("N/A"))
             game = info.get("game", _("Unknown"))
             subtitle = _("{}\n{} viewers").format(game, viewers)
             row.set_subtitle(GLib.markup_escape_text(subtitle))
@@ -227,7 +227,7 @@ class StreamerRowManager:
             if started_at:
                 uptime = calculate_uptime(started_at)
             else:
-                uptime = info.get("uptime", "N/A")
+                uptime = info.get("uptime", _("N/A"))
             row.set_tooltip_text(_("Title: {}\nUptime: {}").format(title, uptime))
         else:
             row.add_css_class("offline-row")
@@ -390,7 +390,7 @@ class StreamerRowManager:
         text_box.set_margin_bottom(8)
 
         display_name = self._display_name(streamer)
-        viewers = info.get("viewers", "N/A")
+        viewers = info.get("viewers", _("N/A"))
         game = info.get("game", _("No category"))
         show_avatars = bool(self.window.show_profile_pictures)
 

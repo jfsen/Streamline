@@ -21,6 +21,7 @@
 
 from __future__ import annotations
 
+import gettext
 import logging
 import weakref
 
@@ -31,6 +32,7 @@ from .config import CHAT_STYLE, EMOTE_SIZE, FALLBACK_USER_COLOR, REBUILD_CHUNK
 from .emote_cache import EMOTE_CACHE, EmotePicture
 from .text_format import clamp_color
 
+_ = gettext.gettext
 logger = logging.getLogger(__name__)
 
 # (CSS class suffix, normal background key, alternating background key)
@@ -241,7 +243,12 @@ class MessageCardBuilder:
             badge.set_paintable(texture)
             badge.set_size_request(int(ns["badge_size"]), int(ns["badge_size"]))
             badge.set_valign(Gtk.Align.START)
-            tooltip = f"{tenure}-month {display_name}" if tenure else display_name
+            if tenure:
+                tooltip = _("{tenure}-month {display_name}").format(
+                    tenure=tenure, display_name=display_name
+                )
+            else:
+                tooltip = display_name
             badge.set_tooltip_text(tooltip)
             identity.append(badge)
 
