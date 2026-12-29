@@ -28,7 +28,7 @@ Streamline is a GTK4/libadwaita application that lets you follow your favorite T
 - **Chat** — Place a chat window next to the stream to see how people react
 - **Quick Play** — Watch a one-off stream without following the channel
 - **Quality presets** — Choose from High, Medium, Low, or set a custom quality string
-- **Backup** — Save your streamer list to a text file
+- **Backup** — Save streamers, preferences, and notification overrides to a JSON file
 
 ## Screenshots
 

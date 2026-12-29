@@ -33,6 +33,7 @@ streamline_sources = [
     'api.py',
     'app.py',
     'auto_refresh.py',
+    'backup.py',
     'cache.py',
     'cli.py',
     'config.py',

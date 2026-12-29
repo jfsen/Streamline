@@ -22,13 +22,18 @@ import logging
 
 from gi.repository import Adw, Gio, Gtk
 
+from .backup import (
+    apply_backup_settings,
+    backup_filename,
+    parse_backup,
+    serialize_backup,
+)
 from .config import (
     AUTO_REFRESH_INTERVAL_CHOICES_SECONDS,
     PLAYER_KEYS,
     QUALITY_KEYS,
     THEME_KEYS,
 )
-from .streamers import parse_usernames
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -255,34 +260,38 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             parent.clear_caches()
             self._toast(_("Cache cleared"))
 
-    # ── Export streamers ─────────────────────────────────────
+    # ── Backup / restore ─────────────────────────────────────
+
+    @staticmethod
+    def _backup_filter() -> Gtk.FileFilter:
+        filter_backup = Gtk.FileFilter()
+        filter_backup.set_name(_("Backup files"))
+        filter_backup.add_mime_type("application/json")
+        filter_backup.add_pattern("*.json")
+        return filter_backup
 
     def _on_export_clicked(self, _button):
-        """Save all streamers as a comma-separated list to a text file."""
+        """Save all settings and streamers to a timestamped JSON file."""
         parent = self.parent
-        if parent is None or not hasattr(parent, "all_streamers"):
+        settings = self._settings
+        if parent is None or settings is None:
             return
-        streamers_text = ", ".join(sorted(parent.all_streamers))
+        backup_text = serialize_backup(settings)
 
         dialog = Gtk.FileChooserNative.new(
-            title=_("Export Streamers List"),
+            title=_("Export Backup"),
             parent=parent,
             action=Gtk.FileChooserAction.SAVE,
             accept_label=_("Save"),
             cancel_label=_("Cancel"),
         )
-        dialog.set_current_name("streamline-backup.txt")
+        dialog.set_current_name(backup_filename())
+        dialog.add_filter(self._backup_filter())
 
-        filter_text = Gtk.FileFilter()
-        filter_text.set_name(_("Text files"))
-        filter_text.add_mime_type("text/plain")
-        filter_text.add_pattern("*.txt")
-        dialog.add_filter(filter_text)
-
-        dialog.connect("response", self._on_export_response, streamers_text)
+        dialog.connect("response", self._on_export_response, backup_text)
         dialog.show()
 
-    def _on_export_response(self, dialog, response, streamers_text):
+    def _on_export_response(self, dialog, response, backup_text):
         if response == Gtk.ResponseType.ACCEPT:
             gfile = dialog.get_file()
             file_path = gfile.get_path() if gfile is not None else None
@@ -291,23 +300,22 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             else:
                 try:
                     with open(file_path, "w", encoding="utf-8") as file:
-                        file.write(streamers_text)
-                    self._toast(_("Streamers list saved to {}").format(file_path))
+                        file.write(backup_text)
+                    self._toast(_("Backup saved to {}").format(file_path))
                 except OSError as exc:
                     logger.exception("Error saving file")
                     self._toast(_("Error saving file: {}").format(str(exc)))
         dialog.destroy()
 
-    # ── Import streamers ─────────────────────────────────────
-
     def _on_import_clicked(self, _button):
         dialog = Gtk.FileChooserNative.new(
-            title=_("Import Streamers List"),
+            title=_("Import Backup"),
             parent=self.parent,
             action=Gtk.FileChooserAction.OPEN,
             accept_label=_("Import"),
             cancel_label=_("Cancel"),
         )
+        dialog.add_filter(self._backup_filter())
         filter_text = Gtk.FileFilter()
         filter_text.set_name(_("Text files"))
         filter_text.add_mime_type("text/plain")
@@ -333,15 +341,25 @@ class StreamlinePreferences(Adw.PreferencesDialog):
                 dialog.destroy()
                 return
 
-            names = parse_usernames(content)
-            if not names:
-                self._toast(_("No streamer names found in file"))
-            else:
+            try:
+                values, names, is_backup = parse_backup(content)
+            except ValueError:
+                self._toast(_("Invalid backup file"))
+                dialog.destroy()
+                return
+
+            if is_backup and self._settings is not None:
+                apply_backup_settings(self._settings, values)
+                self._toast(_("Backup restored"))
+
+            if names:
                 parent = self.parent
                 if parent is not None and hasattr(parent, "follow_usernames"):
                     parent.follow_usernames(
                         names, notify=False, on_done=self._on_import_finished
                     )
+            elif not is_backup:
+                self._toast(_("No streamer names found in file"))
         dialog.destroy()
 
     def _on_import_finished(self, outcome):
