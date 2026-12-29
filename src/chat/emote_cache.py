@@ -254,9 +254,14 @@ class AnimatedFrames:
             )
             self._textures[idx] = (texture, 100)
             return texture, 100
-        delay_ms_raw = self._img.info.get("duration", 100)
-        delay_ms = max(int(delay_ms_raw), 20) if delay_ms_raw > 0 else 100
         frame = self._img.convert("RGBA")
+        # WebP only populates ``duration`` when the frame is loaded.
+        delay_raw = self._img.info.get("duration", 100)
+        try:
+            delay_value = int(delay_raw) if delay_raw else 0
+        except (TypeError, ValueError):
+            delay_value = 0
+        delay_ms = max(delay_value, 20) if delay_value > 0 else 100
         width, height = frame.size
         texture = Gdk.MemoryTexture.new(
             width,

@@ -132,7 +132,7 @@ class EmoteAnimator:
     # ── Tick ─────────────────────────────────────────────────
 
     def _tick(self) -> bool:
-        if self._scroller is None or self._scroller.culling:
+        if self._scroller is None or self._scroller.is_culling:
             return GLib.SOURCE_CONTINUE
         viewport = self._scroller.viewport()
         if viewport is None:

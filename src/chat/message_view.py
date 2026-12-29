@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import gettext
 import logging
-import weakref
 
 from gi.repository import GLib, Gtk, Pango
 
@@ -99,10 +98,9 @@ class MessageCardBuilder:
         )
         self._banner_css_provider: Gtk.CssProvider | None = None
 
-        # Data needed to restyle widgets on theme changes without
-        # stashing ad-hoc attributes on GTK objects.
-        self._label_data: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
-        self._identity_data: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+        # Data needed to restyle widgets on theme changes is attached
+        # directly to the widgets: PyGObject may recreate Python wrappers
+        # for C-owned widgets, so weak-keyed maps lose entries.
         self._rebuild_snapshot: list[Gtk.Widget] | None = None
         self._rebuild_gen = 0
 
@@ -200,7 +198,7 @@ class MessageCardBuilder:
         label.set_margin_top(2)
         label.set_margin_bottom(2)
         label.set_markup(self._text_markup(text, is_system))
-        self._label_data[label] = (text, is_system)
+        label._label_data = (text, is_system)
         return label
 
     # ── Card builder ─────────────────────────────────────────
@@ -260,7 +258,7 @@ class MessageCardBuilder:
         user_label.set_halign(Gtk.Align.START)
         user_label.set_valign(Gtk.Align.START)
         identity.append(user_label)
-        self._identity_data[identity] = (user_name, color_str, is_action)
+        identity._identity_data = (user_label, user_name, color_str, is_action)
         return identity
 
     def _build_body(self, segments: list[dict], msg: dict, card: Gtk.Widget) -> Gtk.Widget:
@@ -375,20 +373,17 @@ class MessageCardBuilder:
         return GLib.SOURCE_REMOVE
 
     def restyle_identity(self, identity: Gtk.Box) -> None:
-        data = self._identity_data.get(identity)
+        data = getattr(identity, "_identity_data", None)
         if data is None:
             return
-        child = identity.get_last_child()
-        if child is None or not isinstance(child, Gtk.Label):
-            return
-        user_name, color_str, is_action = data
-        child.set_markup(self._user_markup(user_name, color_str, is_action))
+        user_label, user_name, color_str, is_action = data
+        user_label.set_markup(self._user_markup(user_name, color_str, is_action))
 
     def restyle_body(self, widget: Gtk.Widget) -> None:
         if isinstance(widget, Gtk.FlowBox):
             return  # emote-only card — no text to recolour
         if isinstance(widget, Gtk.Label):
-            data = self._label_data.get(widget)
+            data = getattr(widget, "_label_data", None)
             if data is None:
                 return
             text, is_system = data

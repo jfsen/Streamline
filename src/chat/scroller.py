@@ -62,7 +62,7 @@ class ChatScroller:
         return self._generation
 
     @property
-    def culling(self) -> bool:
+    def is_culling(self) -> bool:
         return self._cull_in_progress
 
     def viewport(self) -> tuple[float, float] | None:

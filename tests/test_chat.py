@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.chat import third_party_emotes as tpe
 from src.chat.irc_client import TwitchChat, _parse_badges, _parse_emotes
-from src.chat.message_view import build_card_css
+from src.chat.message_view import MessageCardBuilder, build_card_css
 from src.chat.text_format import build_segments, clamp_color
 from src.chat.third_party_emotes import ThirdPartyEmotes, _pick_7tv_file, build_trie
 
@@ -177,6 +177,88 @@ class CardCssTests(unittest.TestCase):
             self.assertIn(".msg-card-alt.msg-card-broadcaster:hover", css)
             provider = Gtk.CssProvider()
             provider.load_from_data(css, -1)
+
+
+class MessageRestyleTests(unittest.TestCase):
+    def test_restyle_identity_reclamps_color_for_theme(self):
+        class _Label:
+            markup = None
+
+            def set_markup(self, markup):
+                self.markup = markup
+
+        class _Identity:
+            def __init__(self):
+                self.label = _Label()
+                self._identity_data = (self.label, "Alice", "#fefefe", False)
+
+        builder = MessageCardBuilder.__new__(MessageCardBuilder)
+        identity = _Identity()
+        builder._dark = True
+        builder.restyle_identity(identity)
+        self.assertIn('foreground="#fefefe"', identity.label.markup)
+        builder._dark = False
+        builder.restyle_identity(identity)
+        self.assertIn('foreground="#474747"', identity.label.markup)
+
+
+class ScrollerCullingTests(unittest.TestCase):
+    def test_is_culling_flag_and_context_manager(self):
+        from src.chat.scroller import ChatScroller
+
+        class _Adjustment:
+            def connect(self, *_args):
+                return 1
+
+        class _ScrolledWindow:
+            def get_vadjustment(self):
+                return _Adjustment()
+
+        class _Button:
+            def set_visible(self, _visible):
+                pass
+
+        scroller = ChatScroller(_ScrolledWindow(), _Button())
+        self.assertFalse(scroller.is_culling)
+        with scroller.culling():
+            self.assertTrue(scroller.is_culling)
+        self.assertFalse(scroller.is_culling)
+
+    def test_animator_tick_advances_frames(self):
+        from src.chat.animator import EmoteAnimator
+
+        class _Frames:
+            def __len__(self):
+                return 2
+
+            def get_frame(self, idx):
+                return f"texture-{idx}", 40
+
+        class _Widget:
+            def __init__(self):
+                self.paintable = None
+
+            def set_paintable(self, paintable):
+                self.paintable = paintable
+
+            def connect(self, *_args):
+                return 1
+
+            def handler_is_connected(self, _handler_id):
+                return False
+
+        class _Scroller:
+            is_culling = False
+
+            def viewport(self):
+                return 0.0, 100.0
+
+        animator = EmoteAnimator(_Scroller())
+        widget = _Widget()
+        animator.register("url", widget, _Frames())
+        self.assertEqual(widget.paintable, "texture-0")
+        self.assertTrue(animator._tick())
+        self.assertEqual(widget.paintable, "texture-1")
 
 
 class EmoteProviderTests(unittest.TestCase):
