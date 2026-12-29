@@ -23,9 +23,8 @@ import logging
 from gi.repository import Adw, Gio, Gtk
 
 from .backup import (
-    apply_backup_settings,
     backup_filename,
-    parse_backup,
+    restore_backup_file,
     serialize_backup,
 )
 from .config import (
@@ -37,6 +36,25 @@ from .config import (
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
+
+
+def backup_file_filter() -> Gtk.FileFilter:
+    """File filter for JSON backup files."""
+    filter_backup = Gtk.FileFilter()
+    filter_backup.set_name(_("Backup files"))
+    filter_backup.add_mime_type("application/json")
+    filter_backup.add_pattern("*.json")
+    return filter_backup
+
+
+def add_backup_import_filters(dialog: Gtk.FileChooserNative) -> None:
+    """Allow selecting JSON backups and legacy text streamer lists."""
+    dialog.add_filter(backup_file_filter())
+    filter_text = Gtk.FileFilter()
+    filter_text.set_name(_("Text files"))
+    filter_text.add_mime_type("text/plain")
+    filter_text.add_pattern("*.txt")
+    dialog.add_filter(filter_text)
 
 
 def _theme_label(key: str) -> str:
@@ -282,14 +300,6 @@ class StreamlinePreferences(Adw.PreferencesDialog):
 
     # ── Backup / restore ─────────────────────────────────────
 
-    @staticmethod
-    def _backup_filter() -> Gtk.FileFilter:
-        filter_backup = Gtk.FileFilter()
-        filter_backup.set_name(_("Backup files"))
-        filter_backup.add_mime_type("application/json")
-        filter_backup.add_pattern("*.json")
-        return filter_backup
-
     def _on_export_clicked(self, _button):
         """Save all settings and streamers to a timestamped JSON file."""
         parent = self.parent
@@ -306,7 +316,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             cancel_label=_("Cancel"),
         )
         dialog.set_current_name(backup_filename())
-        dialog.add_filter(self._backup_filter())
+        dialog.add_filter(backup_file_filter())
 
         dialog.connect("response", self._on_export_response, backup_text)
         dialog.show()
@@ -335,12 +345,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             accept_label=_("Import"),
             cancel_label=_("Cancel"),
         )
-        dialog.add_filter(self._backup_filter())
-        filter_text = Gtk.FileFilter()
-        filter_text.set_name(_("Text files"))
-        filter_text.add_mime_type("text/plain")
-        filter_text.add_pattern("*.txt")
-        dialog.add_filter(filter_text)
+        add_backup_import_filters(dialog)
         dialog.connect("response", self._on_import_response)
         dialog.show()
 
@@ -353,23 +358,20 @@ class StreamlinePreferences(Adw.PreferencesDialog):
                 dialog.destroy()
                 return
             try:
-                with open(file_path, encoding="utf-8") as file:
-                    content = file.read()
+                names, is_backup = restore_backup_file(
+                    self._settings, file_path
+                )
             except OSError as exc:
                 logger.exception("Error importing file")
                 self._toast(_("Error importing file: {}").format(str(exc)))
                 dialog.destroy()
                 return
-
-            try:
-                values, names, is_backup = parse_backup(content)
             except ValueError:
                 self._toast(_("Invalid backup file"))
                 dialog.destroy()
                 return
 
-            if is_backup and self._settings is not None:
-                apply_backup_settings(self._settings, values)
+            if is_backup:
                 self._sync_controls_from_settings()
                 self._toast(_("Backup restored"))
 

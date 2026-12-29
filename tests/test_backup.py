@@ -2,6 +2,7 @@
 
 import json
 import sys
+import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from src.backup import (
     apply_backup_settings,
     backup_filename,
     parse_backup,
+    restore_backup_file,
     serialize_backup,
 )
 
@@ -77,6 +79,29 @@ class BackupTests(unittest.TestCase):
             parse_backup('{"version": 1}')
         with self.assertRaises(ValueError):
             parse_backup('{not json')
+
+    def test_restore_backup_file_applies_settings_and_returns_names(self):
+        source = self._settings()
+        content = serialize_backup(source)
+        target = _FakeSettings(
+            {
+                "streamers": GLib.Variant("as", []),
+                "pinned-streamers": GLib.Variant("as", []),
+                "muted-streamers": GLib.Variant("as", []),
+                "notify-streamers": GLib.Variant("as", []),
+                "theme": GLib.Variant("s", "system"),
+                "auto-refresh-interval": GLib.Variant("i", 300),
+                "live-notifications": GLib.Variant("b", True),
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "backup.json"
+            path.write_text(content, encoding="utf-8")
+            names, is_backup = restore_backup_file(target, str(path))
+        self.assertTrue(is_backup)
+        self.assertEqual(names, ["alice", "bob"])
+        self.assertEqual(target.get_value("theme").unpack(), "dark")
+        self.assertEqual(target.get_value("streamers").unpack(), [])
 
     def test_apply_restores_known_typed_keys_and_skips_streamers(self):
         target = _FakeSettings(

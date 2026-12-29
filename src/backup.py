@@ -85,6 +85,20 @@ def parse_backup(content: str) -> tuple[dict, list[str], bool]:
     return values, names, True
 
 
+def restore_backup_file(settings, path: str) -> tuple[list[str], bool]:
+    """Read, parse and apply a backup file.
+
+    Returns ``(usernames, is_json_backup)``.  Raises ``OSError`` for read
+    failures and ``ValueError`` for malformed backup content.
+    """
+    with open(path, encoding="utf-8") as file:
+        content = file.read()
+    values, names, is_backup = parse_backup(content)
+    if is_backup:
+        apply_backup_settings(settings, values)
+    return names, is_backup
+
+
 def apply_backup_settings(settings, values: dict) -> int:
     """Apply known, type-compatible keys from *values*; return count applied.
 

@@ -35,6 +35,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from .api import TwitchAPI
 from .auto_refresh import AutoRefresher
+from .backup import restore_backup_file
 from .cache import clear_directory
 from .chat.config import ChatOptions
 from .config import (
@@ -51,7 +52,10 @@ from .discover_service import DiscoverService
 from .image_cache import image_cache
 from .paths import APP_ID, cache_dir
 from .player import StreamPlayer
-from .preferences import StreamlinePreferences
+from .preferences import (
+    StreamlinePreferences,
+    add_backup_import_filters,
+)
 from .streamers import FollowOutcome, StreamerService, parse_usernames
 from .streamer_list import StreamerRowManager
 from .tasks import run_in_background
@@ -77,6 +81,11 @@ class StreamlineWindow(Adw.ApplicationWindow):
     discover_button = Gtk.Template.Child()
     streamer_search_revealer = Gtk.Template.Child()
     streamer_search_entry = Gtk.Template.Child()
+    main_stack = Gtk.Template.Child()
+    streamer_scroll = Gtk.Template.Child()
+    welcome_page = Gtk.Template.Child()
+    welcome_discover_button = Gtk.Template.Child()
+    welcome_restore_button = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -146,6 +155,15 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
         self.refresh_button.connect("clicked", self.on_refresh_button_clicked)
         self.discover_button.connect("clicked", self.show_discover_page)
+        self.welcome_discover_button.connect("clicked", self.show_discover_page)
+        self.welcome_restore_button.connect(
+            "clicked", self._on_welcome_restore_clicked
+        )
+        self._welcome_button_size_group = Gtk.SizeGroup.new(
+            Gtk.SizeGroupMode.HORIZONTAL
+        )
+        self._welcome_button_size_group.add_widget(self.welcome_discover_button)
+        self._welcome_button_size_group.add_widget(self.welcome_restore_button)
         self.streamer_search_entry.connect(
             "search-changed", self._on_streamer_search_changed
         )
@@ -166,6 +184,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self._active_chats: dict[str, object] = {}
 
         self.connect("close-request", self._on_close_request)
+        self._update_main_stack()
 
         # Deferred heavy work — runs after the first frame paints.
         GLib.idle_add(self._complete_startup, priority=GLib.PRIORITY_LOW)
@@ -287,10 +306,22 @@ class StreamlineWindow(Adw.ApplicationWindow):
         logger.error("Initial stream fetch failed: %s", exc)
         self._show_fetch_error(exc)
 
+    def _update_main_stack(self) -> None:
+        """Show the welcome screen until at least one streamer is followed."""
+        has_streamers = bool(self.all_streamers)
+        if has_streamers:
+            self.main_stack.set_visible_child(self.streamer_scroll)
+        else:
+            self.main_stack.set_visible_child(self.welcome_page)
+            self.streamer_search_revealer.set_reveal_child(False)
+        self.refresh_button.set_visible(has_streamers)
+
     def on_refresh_button_clicked(self, _button=None):
         """Refresh streamer data in a background thread."""
         if not self.twitch:
             self.show_toast(_("API not available"))
+            return
+        if not self.all_streamers:
             return
         if self._refresh_in_progress:
             return
@@ -520,6 +551,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     def _on_streamers_changed(self, settings, key):
         """Sync the UI when the streamer list changes (CLI or follow ops)."""
+        self._update_main_stack()
         new_list = list(settings.get_strv(key))
         old_list = self._known_streamers
         old_map = {s.lower(): s for s in old_list}
@@ -556,6 +588,8 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     def show_streamer_search(self, *args):
         """Reveal and focus the follow-list search entry."""
+        if not self.all_streamers:
+            return
         for _ in range(16):
             if self.navigation_view.get_visible_page() is self.main_page:
                 break
@@ -582,6 +616,45 @@ class StreamlineWindow(Adw.ApplicationWindow):
             self.player.play_content(f"twitch.tv/{name}", is_vod=False)
 
     # ── Preferences / shortcuts ──────────────────────────────
+
+    def _on_welcome_restore_clicked(self, _button):
+        dialog = Gtk.FileChooserNative.new(
+            title=_("Import Backup"),
+            parent=self,
+            action=Gtk.FileChooserAction.OPEN,
+            accept_label=_("Import"),
+            cancel_label=_("Cancel"),
+        )
+        add_backup_import_filters(dialog)
+        dialog.connect("response", self._on_welcome_restore_response)
+        dialog.show()
+
+    def _on_welcome_restore_response(self, dialog, response):
+        if response == Gtk.ResponseType.ACCEPT:
+            gfile = dialog.get_file()
+            file_path = gfile.get_path() if gfile is not None else None
+            if file_path is None:
+                self.show_toast(_("Error importing file"))
+            else:
+                try:
+                    names, is_backup = restore_backup_file(
+                        self.settings, file_path
+                    )
+                except OSError as exc:
+                    logger.exception("Error importing file")
+                    self.show_toast(
+                        _("Error importing file: {}").format(str(exc))
+                    )
+                except ValueError:
+                    self.show_toast(_("Invalid backup file"))
+                else:
+                    if is_backup:
+                        self.show_toast(_("Backup restored"))
+                    if names:
+                        self.follow_usernames(names, notify=True)
+                    elif not is_backup:
+                        self.show_toast(_("No streamer names found in file"))
+        dialog.destroy()
 
     def show_preferences(self, *args):
         if not self._preferences:

@@ -80,31 +80,82 @@
                   </object>
                 </child>
                 <child>
-                  <object class="GtkScrolledWindow">
+                  <object class="GtkStack" id="main_stack">
                     <property name="hexpand">True</property>
                     <property name="vexpand">True</property>
+                    <property name="transition-type">crossfade</property>
+                    <property name="transition-duration">200</property>
                     <child>
-                      <object class="AdwPreferencesPage">
+                      <object class="GtkScrolledWindow" id="streamer_scroll">
+                        <property name="hexpand">True</property>
+                        <property name="vexpand">True</property>
                         <child>
-                          <object class="AdwPreferencesGroup" id="pinned_group">
-                            <property name="visible">False</property>
+                          <object class="AdwPreferencesPage">
+                            <child>
+                              <object class="AdwPreferencesGroup" id="pinned_group">
+                                <property name="visible">False</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwPreferencesGroup" id="online_group" />
+                            </child>
+                            <child>
+                              <object class="AdwPreferencesGroup" id="offline_group" />
+                            </child>
+                            <child>
+                              <object class="AdwPreferencesGroup" id="search_empty_group">
+                                <property name="visible">False</property>
+                                <child>
+                                  <object class="AdwActionRow">
+                                    <property
+                                                                            name="title"
+                                                                            translatable="yes"
+                                                                        >No streamers found</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
                           </object>
                         </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwStatusPage" id="welcome_page">
+                        <property name="icon-name">org.jfsen.Streamline</property>
+                        <property name="title" translatable="yes">Welcome to Streamline</property>
+                        <property
+                                                            name="description"
+                                                            translatable="yes"
+                                                        >Follow Twitch channels to see who's live</property>
+                        <property name="vexpand">True</property>
                         <child>
-                          <object class="AdwPreferencesGroup" id="online_group" />
-                        </child>
-                        <child>
-                          <object class="AdwPreferencesGroup" id="offline_group" />
-                        </child>
-                        <child>
-                          <object class="AdwPreferencesGroup" id="search_empty_group">
-                            <property name="visible">False</property>
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">12</property>
+                            <property name="halign">center</property>
                             <child>
-                              <object class="AdwActionRow">
+                              <object class="GtkButton" id="welcome_discover_button">
                                 <property
-                                                                    name="title"
+                                                                    name="label"
                                                                     translatable="yes"
-                                                                >No streamers found</property>
+                                                                >Discover streams</property>
+                                <property name="halign">center</property>
+                                <style>
+                                  <class name="pill" />
+                                  <class name="suggested-action" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="welcome_restore_button">
+                                <property
+                                                                    name="label"
+                                                                    translatable="yes"
+                                                                >Restore from backup</property>
+                                <property name="halign">center</property>
+                                <style>
+                                  <class name="pill" />
+                                </style>
                               </object>
                             </child>
                           </object>
