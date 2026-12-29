@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import gettext
 
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
 from .notifications import should_notify, toggle_notification
 
@@ -112,6 +112,21 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
     notify_row.add_controller(notify_click)
     listbox.append(notify_row)
 
+    pin_row = Gtk.ListBoxRow()
+    pin_label = Gtk.Label(label=_("Pin to Top"), xalign=0)
+    pin_label.set_margin_start(12)
+    pin_label.set_margin_end(12)
+    pin_label.set_margin_top(4)
+    pin_label.set_margin_bottom(4)
+    pin_row.set_child(pin_label)
+    pin_click = Gtk.GestureClick.new()
+    pin_click.connect(
+        "released",
+        _activate(lambda: GLib.idle_add(window.toggle_pin, streamer)),
+    )
+    pin_row.add_controller(pin_click)
+    listbox.append(pin_row)
+
     listbox.append(
         make_plain_menu_row(
             _("Unfollow"), _activate(lambda: window.unfollow_streamer(streamer))
@@ -137,6 +152,9 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
             notify_icon.remove_css_class("dim-label")
         else:
             notify_icon.add_css_class("dim-label")
+        pin_label.set_label(
+            _("Unpin from Top") if window.is_pinned(streamer) else _("Pin to Top")
+        )
 
     popover.connect("notify::visible", lambda p, *_: _sync_rows(p))
     return popover

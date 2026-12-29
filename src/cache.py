@@ -227,11 +227,8 @@ class JsonTtlCache:
         self.schema_version = schema_version
         self._file = JsonFile(self.path)
 
-    def get(self, *, allow_stale: bool = False) -> Any | None:
-        data = self._file.read()
-        if not isinstance(data, dict):
-            return None
-        if data.get("schema") != self.schema_version:
+    def _entry_age(self, data: Any) -> float | None:
+        if not isinstance(data, dict) or data.get("schema") != self.schema_version:
             return None
         fetched_at = data.get("fetched_at")
         if not isinstance(fetched_at, str):
@@ -240,12 +237,20 @@ class JsonTtlCache:
             fetched = datetime.fromisoformat(fetched_at)
             if fetched.tzinfo is None:
                 fetched = fetched.replace(tzinfo=timezone.utc)
-            age = (datetime.now(timezone.utc) - fetched).total_seconds()
+            return (datetime.now(timezone.utc) - fetched).total_seconds()
         except (TypeError, ValueError):
             return None
-        if not allow_stale and age > self.ttl:
+
+    def get(self, *, allow_stale: bool = False) -> Any | None:
+        data = self._file.read()
+        age = self._entry_age(data)
+        if age is None or (not allow_stale and age > self.ttl):
             return None
         return data.get("data")
+
+    def age(self) -> float | None:
+        """Return seconds since the entry was written, or None."""
+        return self._entry_age(self._file.read())
 
     def set(self, data: Any) -> bool:
         return self._file.write(

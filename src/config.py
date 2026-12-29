@@ -132,13 +132,13 @@ VOD_REFRESH_COOLDOWN_SECONDS = 60
 
 # ── Discover ───────────────────────────────────────────────
 
-DISCOVER_PAGE_SIZE = 20  # search and category stream page size
-DISCOVER_TOP_CATEGORIES_LIMIT = 30  # categories shown on Discover home
+DISCOVER_FETCH_LIMIT = 100  # Helix maximum per API page request
+DISCOVER_PAGE_SIZE = 20  # results revealed per "Show more" step
 DISCOVER_SEARCH_MAX_WIDTH = 520  # search box max width in px
-SEARCH_DEBOUNCE_MS = 450
-DISCOVER_SEARCH_CACHE_ENTRIES = 32
+DISCOVER_SEARCH_CACHE_ENTRIES = 32  # distinct search pages kept in memory
 DISCOVER_TOP_GAMES_TTL_SECONDS = 1200  # top categories change slowly
 DISCOVER_CATEGORY_STREAMS_TTL_SECONDS = 300  # first page reuse
+DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS = 180  # manual refresh limit
 DISCOVER_SEARCH_TTL_SECONDS = 300  # recent search pages reuse
 DISCOVER_CACHE_MAX_AGE_SECONDS = 7 * 24 * 3600
 DISCOVER_AVATAR_SIZE = 48  # search-result avatar diameter

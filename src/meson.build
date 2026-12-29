@@ -41,6 +41,7 @@ streamline_sources = [
     'discover_service.py',
     'formatting.py',
     'image_cache.py',
+    'language_dialog.py',
     'main.py',
     'notifications.py',
     'paths.py',

@@ -31,9 +31,9 @@ from .cache import JsonTtlCache, MemoryTtlCache, clear_directory
 from .config import (
     DISCOVER_CACHE_MAX_AGE_SECONDS,
     DISCOVER_CATEGORY_STREAMS_TTL_SECONDS,
+    DISCOVER_FETCH_LIMIT,
     DISCOVER_PAGE_SIZE,
     DISCOVER_SEARCH_CACHE_ENTRIES,
-    DISCOVER_TOP_CATEGORIES_LIMIT,
     DISCOVER_SEARCH_TTL_SECONDS,
     DISCOVER_TOP_GAMES_TTL_SECONDS,
 )
@@ -69,7 +69,7 @@ class DiscoverService:
     # ── Top categories ───────────────────────────────────────
 
     def get_top_games(
-        self, limit: int = DISCOVER_TOP_CATEGORIES_LIMIT, *, force: bool = False
+        self, limit: int = DISCOVER_FETCH_LIMIT, *, force: bool = False
     ) -> list[dict]:
         if self.twitch is None:
             raise RuntimeError("Twitch API is not configured")
@@ -138,8 +138,25 @@ class DiscoverService:
 
     # ── Category streams ─────────────────────────────────────
 
-    def _category_cache(self, game_id: str) -> JsonTtlCache:
+    @staticmethod
+    def _normalize_languages(languages) -> tuple[str, ...]:
+        return tuple(
+            sorted(
+                {
+                    str(language).strip().lower()
+                    for language in (languages or ())
+                    if str(language).strip()
+                }
+            )
+        )
+
+    def _category_cache(
+        self, game_id: str, languages: tuple[str, ...] = ()
+    ) -> JsonTtlCache:
         name = _safe_name(game_id)
+        if languages:
+            suffix = "_".join(_safe_name(lang) for lang in languages)
+            name = f"{name}-{suffix}"
         with self._lock:
             cache = self._category_caches.get(name)
             if cache is None:
@@ -150,49 +167,108 @@ class DiscoverService:
                 self._category_caches[name] = cache
             return cache
 
+    def category_cache_age(
+        self, game_id: str, languages=()
+    ) -> float | None:
+        """Return seconds since this category entry was last written."""
+        langs = self._normalize_languages(languages)
+        return self._category_cache(game_id, langs).age()
+
+    @staticmethod
+    def _category_payload(
+        cached, limit: int, *, reset: bool = False
+    ) -> dict:
+        if reset or not isinstance(cached, dict):
+            return {"limit": limit, "pages": {}}
+        if cached.get("limit") != limit:
+            return {"limit": limit, "pages": {}}
+        pages = cached.get("pages")
+        if isinstance(pages, dict):
+            normalized_pages = {}
+            for key, page in pages.items():
+                if not isinstance(page, dict):
+                    continue
+                streams = page.get("streams")
+                if not isinstance(streams, list):
+                    streams = []
+                normalized_pages[str(key)] = {
+                    "streams": [dict(stream) for stream in streams],
+                    "cursor": page.get("cursor"),
+                }
+            return {"limit": limit, "pages": normalized_pages}
+        # Legacy single-page cache format.
+        payload = {"limit": limit, "pages": {}}
+        streams = cached.get("streams")
+        if isinstance(streams, list):
+            payload["pages"][""] = {
+                "streams": [dict(stream) for stream in streams],
+                "cursor": cached.get("cursor"),
+            }
+        return payload
+
     def cached_streams_by_game(
         self,
         game_id: str,
         limit: int = DISCOVER_PAGE_SIZE,
         after: str | None = None,
+        languages=(),
     ) -> tuple[list[dict], str | None] | None:
+        langs = self._normalize_languages(languages)
+        cached = self._category_cache(game_id, langs).get()
+        if not isinstance(cached, dict) or cached.get("limit") != limit:
+            return None
+        pages = cached.get("pages")
+        if isinstance(pages, dict):
+            page = pages.get(after or "")
+            if not isinstance(page, dict):
+                return None
+            streams = page.get("streams")
+            if not isinstance(streams, list):
+                return None
+            return [dict(stream) for stream in streams], page.get("cursor")
+        # Legacy single-page cache format.
         if after is not None:
             return None
-        cached = self._category_cache(game_id).get()
-        if not isinstance(cached, dict):
-            return None
         streams = cached.get("streams")
-        if cached.get("limit") != limit or not isinstance(streams, list):
+        if not isinstance(streams, list):
             return None
-        cursor = cached.get("cursor")
-        return [dict(stream) for stream in streams], cursor
+        return [dict(stream) for stream in streams], cached.get("cursor")
 
     def get_streams_by_game(
         self,
         game_id: str,
         limit: int = DISCOVER_PAGE_SIZE,
         after: str | None = None,
+        languages=(),
         *,
         force: bool = False,
     ) -> tuple[list[dict], str | None]:
         if self.twitch is None:
             raise RuntimeError("Twitch API is not configured")
-        if after is None and not force:
-            cached = self.cached_streams_by_game(game_id, limit)
+        langs = self._normalize_languages(languages)
+        if not force:
+            cached = self.cached_streams_by_game(
+                game_id, limit, after=after, languages=langs
+            )
             if cached is not None:
                 return cached
         streams, cursor = self.twitch.get_streams_by_game(
-            game_id, limit=limit, after=after
+            game_id,
+            limit=limit,
+            after=after,
+            languages=langs,
         )
         streams = [dict(stream) for stream in streams]
-        if after is None:
-            self._category_cache(game_id).set(
-                {
-                    "limit": limit,
-                    "streams": [dict(stream) for stream in streams],
-                    "cursor": cursor,
-                }
+        cache = self._category_cache(game_id, langs)
+        with self._lock:
+            payload = self._category_payload(
+                cache.get(), limit, reset=force and after is None
             )
+            payload["pages"][after or ""] = {
+                "streams": [dict(stream) for stream in streams],
+                "cursor": cursor,
+            }
+            cache.set(payload)
         return [dict(stream) for stream in streams], cursor
 
     # ── Maintenance ──────────────────────────────────────────

@@ -34,14 +34,15 @@ from .config import (
     CATEGORY_ART_HEIGHT,
     CATEGORY_ART_WIDTH,
     DISCOVER_AVATAR_SIZE,
+    DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS,
+    DISCOVER_FETCH_LIMIT,
     DISCOVER_PAGE_SIZE,
     DISCOVER_SEARCH_MAX_WIDTH,
-    DISCOVER_TOP_CATEGORIES_LIMIT,
-    SEARCH_DEBOUNCE_MS,
     STREAM_THUMBNAIL_STALE_SECONDS,
     THUMBNAIL_DISPLAY_HEIGHT,
 )
 from .formatting import calculate_uptime
+from .language_dialog import LANGUAGE_NAMES, LanguageSelectionDialog
 from .streamer_menu import make_plain_menu_row
 from .tasks import run_in_background
 from .thumbnails import build_async_avatar, build_async_thumbnail
@@ -402,6 +403,8 @@ class _DiscoverBasePage(Adw.NavigationPage):
     """Shared toolbar, scrolled content and toast scaffolding."""
 
     _refresh_tooltip = _("Refresh")
+    _show_language_filter = False
+    _show_refresh_button = False
 
     def __init__(self, parent, title, service, player):
         super().__init__(title=title)
@@ -409,11 +412,35 @@ class _DiscoverBasePage(Adw.NavigationPage):
         self.service = service
         self.player = player
         self._destroyed = False
+        self._settings = getattr(parent, "settings", None)
+        self._languages = self._read_languages()
+        self._language_dialog = None
+        self._language_button = None
+        self._language_handler_id = None
+        if self._show_language_filter and self._settings is not None:
+            self._language_handler_id = self._settings.connect(
+                "changed::discover-languages", self._on_languages_changed
+            )
 
         display = parent.get_display() if parent is not None else self.get_display()
         ensure_app_css(display)
         self._build_scaffold(title)
         self.connect("destroy", self._on_destroy)
+
+    def _read_languages(self) -> tuple[str, ...]:
+        if self._settings is None:
+            return ()
+        return tuple(
+            str(code).strip().lower()
+            for code in self._settings.get_strv("discover-languages")
+            if str(code).strip()
+        )
+
+    def _language_tooltip(self) -> str:
+        names = [LANGUAGE_NAMES.get(code, code) for code in self._languages]
+        if names:
+            return _("Languages: {}").format(", ".join(names))
+        return _("Languages")
 
     def _build_scaffold(self, title: str) -> None:
         toolbar = Adw.ToolbarView()
@@ -421,13 +448,23 @@ class _DiscoverBasePage(Adw.NavigationPage):
         header.set_show_back_button(True)
         header.set_title_widget(Adw.WindowTitle(title=title))
 
-        refresh_button = Gtk.Button(
-            icon_name="view-refresh-symbolic",
-            tooltip_text=self._refresh_tooltip,
-        )
-        refresh_button.add_css_class("flat")
-        refresh_button.connect("clicked", self._on_refresh_clicked)
-        header.pack_end(refresh_button)
+        if self._show_language_filter:
+            self._language_button = Gtk.Button(
+                icon_name="preferences-desktop-locale-symbolic",
+                tooltip_text=self._language_tooltip(),
+            )
+            self._language_button.add_css_class("flat")
+            self._language_button.connect("clicked", self._on_language_clicked)
+            header.pack_end(self._language_button)
+
+        if self._show_refresh_button:
+            refresh_button = Gtk.Button(
+                icon_name="view-refresh-symbolic",
+                tooltip_text=self._refresh_tooltip,
+            )
+            refresh_button.add_css_class("flat")
+            refresh_button.connect("clicked", self._on_refresh_clicked)
+            header.pack_end(refresh_button)
         toolbar.add_top_bar(header)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -453,13 +490,70 @@ class _DiscoverBasePage(Adw.NavigationPage):
         if not self._destroyed and self._scrolled is not None:
             self._scrolled.set_child(widget)
 
+    def _clear_focus(self) -> None:
+        root = self.get_root()
+        if root is not None and hasattr(root, "set_focus"):
+            root.set_focus(None)
+
+    def _scroll_value(self) -> float:
+        if self._scrolled is None:
+            return 0.0
+        return self._scrolled.get_vadjustment().get_value()
+
+    def _restore_scroll(self, value: float) -> bool:
+        if not self._destroyed and self._scrolled is not None:
+            self._scrolled.get_vadjustment().set_value(value)
+        return GLib.SOURCE_REMOVE
+
+    def _restore_scroll_soon(self, value: float) -> None:
+        if self._scrolled is not None:
+            GLib.idle_add(self._restore_scroll, value)
+
     def show_toast(self, message: str, timeout: int = 2) -> None:
         toast = Adw.Toast.new(message)
         toast.set_timeout(timeout)
         self._toast_overlay.add_toast(toast)
 
+    def _on_language_clicked(self, _button) -> None:
+        if self._settings is None:
+            return
+        if self._language_dialog is not None:
+            self._language_dialog.present(self)
+            return
+        dialog = LanguageSelectionDialog(self._settings)
+        dialog.connect("closed", self._on_language_dialog_closed)
+        self._language_dialog = dialog
+        dialog.present(self)
+
+    def _on_language_dialog_closed(self, _dialog) -> None:
+        self._language_dialog = None
+
+    def _on_languages_changed(self, _settings, _key) -> None:
+        self._languages = self._read_languages()
+        if self._language_button is not None:
+            self._language_button.set_tooltip_text(self._language_tooltip())
+        self._on_languages_updated()
+
+    def _on_languages_updated(self) -> None:
+        """Hook for pages reacting to a language filter change."""
+
     def _on_destroy(self, _widget) -> None:
         self._destroyed = True
+        if self._settings is not None and self._language_handler_id is not None:
+            try:
+                if self._settings.handler_is_connected(
+                    self._language_handler_id
+                ):
+                    self._settings.disconnect(self._language_handler_id)
+            except (TypeError, ValueError):
+                pass
+            self._language_handler_id = None
+        if self._language_dialog is not None:
+            try:
+                self._language_dialog.close()
+            except Exception:
+                pass
+            self._language_dialog = None
         self._on_destroyed()
 
     def _on_destroyed(self) -> None:
@@ -475,21 +569,30 @@ class _DiscoverBasePage(Adw.NavigationPage):
 class DiscoverPage(_DiscoverBasePage):
     """Browse top categories and search Twitch channels."""
 
-    _refresh_tooltip = _("Refresh Discover")
+    _show_language_filter = True
 
     def __init__(self, parent, service, player):
         self._games: list[dict] | None = None
         self._games_loading = False
         self._games_gen = 0
+        self._games_shown_count = 0
+        self._games_list_box: Gtk.ListBox | None = None
+        self._games_show_more_row: Adw.ActionRow | None = None
 
         self._search_text = ""
         self._search_generation = 0
-        self._search_timeout_id: int | None = None
         self._search_inflight_key: tuple[str, str | None] | None = None
         self._search_channels: list[dict] = []
+        self._search_display_limit = 0
+        self._search_rendered_count = 0
         self._search_cursor: str | None = None
         self._search_loading_more = False
-        self._search_scroll_value = 0.0
+        self._search_online_group: Adw.PreferencesGroup | None = None
+        self._search_online_list: Gtk.ListBox | None = None
+        self._search_offline_group: Adw.PreferencesGroup | None = None
+        self._search_offline_list: Gtk.ListBox | None = None
+        self._search_empty_list: Gtk.ListBox | None = None
+        self._search_footer_row: Gtk.Widget | None = None
 
         super().__init__(parent, _("Discover"), service, player)
         self._load_top_games()
@@ -500,6 +603,7 @@ class DiscoverPage(_DiscoverBasePage):
         clamp.set_margin_end(12)
         clamp.set_margin_top(8)
         clamp.set_margin_bottom(6)
+
         self._search_entry = Gtk.SearchEntry(
             placeholder_text=_("Search Twitch channels"),
             hexpand=True,
@@ -507,6 +611,7 @@ class DiscoverPage(_DiscoverBasePage):
         self._search_entry.add_css_class("discover-search-entry")
         self._search_entry.connect("search-changed", self._on_search_changed)
         self._search_entry.connect("activate", self._on_search_activate)
+        self._search_entry.connect("stop-search", self._on_search_stop)
         if not self.service.configured:
             self._search_entry.set_sensitive(False)
         clamp.set_child(self._search_entry)
@@ -516,12 +621,10 @@ class DiscoverPage(_DiscoverBasePage):
         self._games_gen += 1
         self._search_generation += 1
         self._search_inflight_key = None
-        if self._search_timeout_id is not None:
-            try:
-                GLib.source_remove(self._search_timeout_id)
-            except Exception:
-                pass
-            self._search_timeout_id = None
+
+    def _on_languages_updated(self) -> None:
+        if self._search_text:
+            self._render_search()
 
     # ── Top categories ───────────────────────────────────────
 
@@ -545,7 +648,7 @@ class DiscoverPage(_DiscoverBasePage):
         self._set_content(_loading_page(_("Loading top categories…")))
         run_in_background(
             lambda: self.service.get_top_games(
-                limit=DISCOVER_TOP_CATEGORIES_LIMIT, force=force
+                limit=DISCOVER_FETCH_LIMIT, force=force
             ),
             on_done=lambda games: self._on_games_loaded(gen, games),
             on_error=lambda exc: self._on_games_error(gen, exc),
@@ -557,7 +660,8 @@ class DiscoverPage(_DiscoverBasePage):
             return
         self._games_loading = False
         self._games = games
-        if not self._search_entry.get_text().strip():
+        self._games_shown_count = min(DISCOVER_PAGE_SIZE, len(games))
+        if not self._search_text:
             self._render_categories()
 
     def _on_games_error(self, gen: int, exc: BaseException) -> None:
@@ -565,7 +669,8 @@ class DiscoverPage(_DiscoverBasePage):
             return
         self._games_loading = False
         self._games = None
-        if not self._search_entry.get_text().strip():
+        self._games_shown_count = 0
+        if not self._search_text:
             self._set_content(
                 _message_page(
                     _("Could not load categories"),
@@ -575,92 +680,133 @@ class DiscoverPage(_DiscoverBasePage):
                 )
             )
 
+    def _make_game_row(self, game: dict) -> Adw.ActionRow:
+        row = Adw.ActionRow()
+        row.set_title(_escape(game["name"]))
+        row.set_title_lines(1)
+        row.add_css_class("action-row")
+        row.set_activatable(True)
+        row.add_prefix(
+            build_async_thumbnail(
+                game.get("box_art_url", ""),
+                width=CATEGORY_ART_WIDTH,
+                height=CATEGORY_ART_HEIGHT,
+                fallback_icon="applications-games-symbolic",
+                icon_size=CATEGORY_ART_FALLBACK_ICON_SIZE,
+                expand=False,
+                css_class="thumbnail discover-category-art",
+                fetch_width=CATEGORY_ART_FETCH_WIDTH,
+                fetch_height=CATEGORY_ART_FETCH_HEIGHT,
+            )
+        )
+        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        row.connect(
+            "activated",
+            lambda _row, gid=game["id"], gname=game["name"]: (
+                self.parent.show_category_page(gid, gname)
+                if self.parent is not None
+                else None
+            ),
+        )
+        return row
+
+    def _make_games_show_more_row(self) -> Adw.ActionRow:
+        row = Adw.ActionRow(title=_("Show more…"))
+        row.set_title_lines(1)
+        row.add_css_class("action-row")
+        row.set_activatable(True)
+        row.add_prefix(Gtk.Image.new_from_icon_name("go-down-symbolic"))
+        row.connect("activated", lambda _row: self._show_more_games())
+        return row
+
+    def _update_games_show_more(self) -> None:
+        if self._games_show_more_row is not None:
+            self._clear_focus()
+            parent = self._games_show_more_row.get_parent()
+            if parent is not None:
+                parent.remove(self._games_show_more_row)
+            self._games_show_more_row = None
+        games = self._games or []
+        if (
+            self._games_list_box is None
+            or self._games_shown_count >= len(games)
+        ):
+            return
+        row = self._make_games_show_more_row()
+        self._games_show_more_row = row
+        self._games_list_box.append(row)
+
     def _render_categories(self) -> None:
         page = Adw.PreferencesPage()
         group, list_box = _section_group(_("Top Categories"))
+        self._games_list_box = list_box
+        self._games_show_more_row = None
         games = self._games or []
         if not games:
             list_box.append(Adw.ActionRow(title=_("No categories found")))
-        for game in games:
-            row = Adw.ActionRow()
-            row.set_title(_escape(game["name"]))
-            row.set_title_lines(1)
-            row.add_css_class("action-row")
-            row.set_activatable(True)
-            row.add_prefix(
-                build_async_thumbnail(
-                    game.get("box_art_url", ""),
-                    width=CATEGORY_ART_WIDTH,
-                    height=CATEGORY_ART_HEIGHT,
-                    fallback_icon="applications-games-symbolic",
-                    icon_size=CATEGORY_ART_FALLBACK_ICON_SIZE,
-                    expand=False,
-                    css_class="thumbnail discover-category-art",
-                    fetch_width=CATEGORY_ART_FETCH_WIDTH,
-                    fetch_height=CATEGORY_ART_FETCH_HEIGHT,
-                )
-            )
-            row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-            row.connect(
-                "activated",
-                lambda _row, gid=game["id"], gname=game["name"]: (
-                    self.parent.show_category_page(gid, gname)
-                    if self.parent is not None
-                    else None
-                ),
-            )
-            list_box.append(row)
+        else:
+            for game in games[: self._games_shown_count]:
+                list_box.append(self._make_game_row(game))
+            self._update_games_show_more()
         page.add(group)
         self._set_content(page)
+
+    def _show_more_games(self) -> None:
+        games = self._games or []
+        if self._games_shown_count >= len(games) or self._games_list_box is None:
+            return
+        scroll_value = self._scroll_value()
+        if self._games_show_more_row is not None:
+            self._clear_focus()
+            parent = self._games_show_more_row.get_parent()
+            if parent is not None:
+                parent.remove(self._games_show_more_row)
+            self._games_show_more_row = None
+        start = self._games_shown_count
+        end = min(start + DISCOVER_PAGE_SIZE, len(games))
+        for game in games[start:end]:
+            self._games_list_box.append(self._make_game_row(game))
+        self._games_shown_count = end
+        self._update_games_show_more()
+        self._restore_scroll_soon(scroll_value)
 
     # ── Search ───────────────────────────────────────────────
 
     def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:
+        if not entry.get_text().strip():
+            self._clear_search()
+
+    def _clear_search(self) -> None:
         self._search_generation += 1
         self._search_inflight_key = None
-        self._search_text = entry.get_text().strip()
+        self._search_text = ""
         self._search_loading_more = False
-        if self._search_timeout_id is not None:
-            try:
-                GLib.source_remove(self._search_timeout_id)
-            except Exception:
-                pass
-            self._search_timeout_id = None
+        self._search_channels = []
+        self._search_display_limit = 0
+        self._search_rendered_count = 0
+        self._search_cursor = None
+        self._search_online_group = None
+        self._search_online_list = None
+        self._search_offline_group = None
+        self._search_offline_list = None
+        self._search_empty_list = None
+        self._search_footer_row = None
+        if self._games is not None:
+            self._render_categories()
+        elif self._games_loading:
+            self._set_content(_loading_page(_("Loading top categories…")))
+        else:
+            self._load_top_games()
 
-        if not self._search_text:
-            self._search_channels = []
-            self._search_cursor = None
-            if self._games is not None:
-                self._render_categories()
-            elif self._games_loading:
-                self._set_content(_loading_page(_("Loading top categories…")))
-            else:
-                self._load_top_games()
-            return
-
-        self._search_timeout_id = GLib.timeout_add(
-            SEARCH_DEBOUNCE_MS, self._start_search
-        )
-
-    def _on_search_activate(self, entry: Gtk.SearchEntry) -> None:
-        if self._search_timeout_id is not None:
-            try:
-                GLib.source_remove(self._search_timeout_id)
-            except Exception:
-                pass
-            self._search_timeout_id = None
-        text = entry.get_text().strip()
-        if text:
-            self._begin_search(text, after=None, append=False)
-
-    def _start_search(self) -> bool:
-        self._search_timeout_id = None
-        if self._destroyed:
-            return GLib.SOURCE_REMOVE
+    def _on_search_activate(self, _source) -> None:
         text = self._search_entry.get_text().strip()
         if text:
             self._begin_search(text, after=None, append=False)
-        return GLib.SOURCE_REMOVE
+        else:
+            self._clear_search()
+
+    def _on_search_stop(self, entry: Gtk.SearchEntry) -> None:
+        entry.set_text("")
 
     def _begin_search(
         self, text: str, *, after, append: bool, force: bool = False
@@ -674,20 +820,19 @@ class DiscoverPage(_DiscoverBasePage):
                 )
             )
             return
+        text = text.strip()
+        if not text:
+            return
+        self._search_text = text
         key = (text.lower(), after)
         if not force and key == self._search_inflight_key:
             return
         if append:
             if self._search_loading_more or not self._search_cursor:
                 return
-            self._search_scroll_value = (
-                self._scrolled.get_vadjustment().get_value()
-                if self._scrolled is not None
-                else 0.0
-            )
             if not force:
                 cached = self.service.cached_search(
-                    text, limit=DISCOVER_PAGE_SIZE, after=after
+                    text, limit=DISCOVER_FETCH_LIMIT, after=after
                 )
                 if cached is not None:
                     channels, cursor = cached
@@ -695,16 +840,13 @@ class DiscoverPage(_DiscoverBasePage):
                     self._search_inflight_key = None
                     self._search_loading_more = False
                     self._search_channels.extend(channels)
+                    self._search_display_limit += DISCOVER_PAGE_SIZE
                     self._search_cursor = cursor
-                    self._render_search()
-                    if self._search_scroll_value > 0:
-                        GLib.idle_add(
-                            self._restore_scroll, self._search_scroll_value
-                        )
+                    self._append_new_search_rows()
                     return
         elif not force:
             cached = self.service.cached_search(
-                text, limit=DISCOVER_PAGE_SIZE, after=after
+                text, limit=DISCOVER_FETCH_LIMIT, after=after
             )
             if cached is not None:
                 channels, cursor = cached
@@ -712,10 +854,9 @@ class DiscoverPage(_DiscoverBasePage):
                 self._search_inflight_key = None
                 self._search_loading_more = False
                 self._search_channels = channels
+                self._search_display_limit = DISCOVER_PAGE_SIZE
                 self._search_cursor = cursor
-                self._search_text = self._search_entry.get_text().strip()
-                if self._search_text:
-                    self._render_search()
+                self._render_search()
                 return
 
         self._search_generation += 1
@@ -723,17 +864,27 @@ class DiscoverPage(_DiscoverBasePage):
         self._search_inflight_key = key
         if append:
             self._search_loading_more = True
-            self._render_search()
+            self._update_search_footer(
+                len(self._filtered_search_channels())
+            )
         else:
             self._search_channels = []
+            self._search_display_limit = 0
+            self._search_rendered_count = 0
             self._search_cursor = None
             self._search_loading_more = False
+            self._search_online_group = None
+            self._search_online_list = None
+            self._search_offline_group = None
+            self._search_offline_list = None
+            self._search_empty_list = None
+            self._search_footer_row = None
             self._set_content(_loading_page(_("Searching channels…")))
 
         run_in_background(
             lambda: self.service.search_channels(
                 text,
-                limit=DISCOVER_PAGE_SIZE,
+                limit=DISCOVER_FETCH_LIMIT,
                 after=after,
                 force=force,
             ),
@@ -757,20 +908,17 @@ class DiscoverPage(_DiscoverBasePage):
         self._search_loading_more = False
         if append:
             self._search_channels.extend(channels)
+            self._search_display_limit += DISCOVER_PAGE_SIZE
         else:
             self._search_channels = channels
+            self._search_display_limit = DISCOVER_PAGE_SIZE
         self._search_cursor = cursor
-        self._search_text = self._search_entry.get_text().strip()
         if not self._search_text:
             return
-        self._render_search()
-        if append and self._search_scroll_value > 0:
-            GLib.idle_add(self._restore_scroll, self._search_scroll_value)
-
-    def _restore_scroll(self, value: float) -> bool:
-        if not self._destroyed and self._scrolled is not None:
-            self._scrolled.get_vadjustment().set_value(value)
-        return GLib.SOURCE_REMOVE
+        if append:
+            self._append_new_search_rows()
+        else:
+            self._render_search()
 
     def _on_search_error(
         self, gen: int, append: bool, key, exc: BaseException
@@ -781,7 +929,9 @@ class DiscoverPage(_DiscoverBasePage):
             return
         self._search_loading_more = False
         if append:
-            self._render_search()
+            self._update_search_footer(
+                len(self._filtered_search_channels())
+            )
             self.show_toast(_("Could not load more results"), 4)
             return
         self._set_content(
@@ -794,64 +944,169 @@ class DiscoverPage(_DiscoverBasePage):
         )
 
     def _retry_search(self) -> None:
-        text = self._search_entry.get_text().strip()
-        if text:
-            self._begin_search(text, after=None, append=False, force=True)
+        if self._search_text:
+            self._begin_search(
+                self._search_text, after=None, append=False, force=True
+            )
+
+    def _filtered_search_channels(self) -> list[dict]:
+        selected_languages = set(self._languages)
+        if selected_languages:
+            return [
+                channel
+                for channel in self._search_channels
+                if channel.get("language") in selected_languages
+            ]
+        return list(self._search_channels)
+
+    def _on_search_show_more(self) -> None:
+        if not self._search_text:
+            return
+        channels = self._filtered_search_channels()
+        if len(channels) > self._search_display_limit:
+            self._search_display_limit += DISCOVER_PAGE_SIZE
+            self._append_new_search_rows()
+            return
+        if self._search_loading_more or not self._search_cursor:
+            return
+        self._begin_search(
+            self._search_text, after=self._search_cursor, append=True
+        )
+
+    def _remove_search_footer(self) -> None:
+        if self._search_footer_row is not None:
+            self._clear_focus()
+            parent = self._search_footer_row.get_parent()
+            if parent is not None:
+                parent.remove(self._search_footer_row)
+            self._search_footer_row = None
+
+    def _update_search_footer(self, filtered_count: int) -> None:
+        scroll_value = self._scroll_value()
+        self._remove_search_footer()
+        has_more = (
+            filtered_count > self._search_display_limit
+            or bool(self._search_cursor)
+        )
+        if not has_more:
+            self._restore_scroll_soon(scroll_value)
+            return
+        if self._search_empty_list is not None:
+            target = self._search_empty_list
+        elif (
+            self._search_offline_group is not None
+            and self._search_offline_group.get_visible()
+        ):
+            target = self._search_offline_list
+        elif (
+            self._search_online_group is not None
+            and self._search_online_group.get_visible()
+        ):
+            target = self._search_online_list
+        else:
+            self._restore_scroll_soon(scroll_value)
+            return
+        if target is None:
+            self._restore_scroll_soon(scroll_value)
+            return
+        if self._search_loading_more:
+            row = Adw.ActionRow(title=_("Loading more…"))
+            row.add_prefix(Gtk.Spinner(spinning=True))
+        else:
+            row = Adw.ActionRow(title=_("Show more results"))
+            row.set_title_lines(1)
+            row.add_css_class("action-row")
+            row.set_activatable(True)
+            row.add_prefix(Gtk.Image.new_from_icon_name("go-down-symbolic"))
+            row.connect("activated", lambda _r: self._on_search_show_more())
+        target.append(row)
+        self._search_footer_row = row
+        self._restore_scroll_soon(scroll_value)
+
+    def _update_search_group_visibility(self) -> None:
+        if self._search_online_group is not None:
+            self._search_online_group.set_visible(
+                self._search_online_list is not None
+                and self._search_online_list.get_first_child() is not None
+            )
+        if self._search_offline_group is not None:
+            self._search_offline_group.set_visible(
+                self._search_offline_list is not None
+                and self._search_offline_list.get_first_child() is not None
+            )
+
+    def _append_new_search_rows(self) -> None:
+        channels = self._filtered_search_channels()
+        visible_channels = channels[: self._search_display_limit]
+        if (
+            self._search_online_list is None
+            or self._search_offline_list is None
+        ):
+            self._render_search()
+            return
+        scroll_value = self._scroll_value()
+        new_channels = visible_channels[self._search_rendered_count :]
+        self._remove_search_footer()
+        for channel in new_channels:
+            target = (
+                self._search_online_list
+                if channel.get("live")
+                else self._search_offline_list
+            )
+            target.append(_make_channel_row(self, channel))
+        if new_channels:
+            self._update_search_group_visibility()
+        self._search_rendered_count = len(visible_channels)
+        self._update_search_footer(len(channels))
+        self._restore_scroll_soon(scroll_value)
 
     def _render_search(self) -> None:
         page = Adw.PreferencesPage()
-        if not self._search_channels:
+        channels = self._filtered_search_channels()
+        visible_channels = channels[: self._search_display_limit]
+        self._search_online_group = None
+        self._search_online_list = None
+        self._search_offline_group = None
+        self._search_offline_list = None
+        self._search_empty_list = None
+        self._search_footer_row = None
+        self._search_rendered_count = 0
+
+        if not channels:
             group, list_box = _section_group(_("Channels"))
+            subtitle = (
+                _("Try a different search")
+                if not self._search_channels
+                else _("Try a different search or language")
+            )
             list_box.append(
                 Adw.ActionRow(
                     title=_("No channels found"),
-                    subtitle=_("Try a different search"),
+                    subtitle=subtitle,
                 )
             )
             page.add(group)
+            self._search_empty_list = list_box
             self._set_content(page)
+            self._update_search_footer(0)
             return
 
-        online = [c for c in self._search_channels if c.get("live")]
-        offline = [c for c in self._search_channels if not c.get("live")]
-        last_list: Gtk.ListBox | None = None
-        for title, channels in ((_("Online"), online), (_("Offline"), offline)):
-            if not channels:
-                continue
-            group, list_box = _section_group(title)
-            for channel in channels:
-                list_box.append(_make_channel_row(self, channel))
-            page.add(group)
-            last_list = list_box
+        online_group, online_list = _section_group(_("Online"))
+        offline_group, offline_list = _section_group(_("Offline"))
+        page.add(online_group)
+        page.add(offline_group)
+        self._search_online_group = online_group
+        self._search_online_list = online_list
+        self._search_offline_group = offline_group
+        self._search_offline_list = offline_list
 
-        if self._search_cursor and last_list is not None:
-            if self._search_loading_more:
-                row = Adw.ActionRow(title=_("Loading more…"))
-                row.add_prefix(Gtk.Spinner(spinning=True))
-                last_list.append(row)
-            else:
-                row = Adw.ActionRow(title=_("Show more results"))
-                row.set_title_lines(1)
-                row.add_css_class("action-row")
-                row.set_activatable(True)
-                row.add_prefix(Gtk.Image.new_from_icon_name("go-down-symbolic"))
-                row.connect(
-                    "activated",
-                    lambda _r: self._begin_search(
-                        self._search_entry.get_text().strip(),
-                        after=self._search_cursor,
-                        append=True,
-                    ),
-                )
-                last_list.append(row)
+        for channel in visible_channels:
+            target = online_list if channel.get("live") else offline_list
+            target.append(_make_channel_row(self, channel))
+        self._search_rendered_count = len(visible_channels)
+        self._update_search_group_visibility()
         self._set_content(page)
-
-    def _on_refresh_clicked(self, _button) -> None:
-        text = self._search_entry.get_text().strip()
-        if text:
-            self._begin_search(text, after=None, append=False, force=True)
-        else:
-            self._load_top_games(force=True)
+        self._update_search_footer(len(channels))
 
 
 # ── Category stream list page ───────────────────────────────
@@ -861,6 +1116,7 @@ class CategoryPage(_DiscoverBasePage):
     """Live streams for one Twitch category."""
 
     _refresh_tooltip = _("Refresh streams")
+    _show_refresh_button = True
 
     def __init__(self, parent, game_id: str, game_name: str, service, player):
         self.game_id = game_id
@@ -868,6 +1124,8 @@ class CategoryPage(_DiscoverBasePage):
         self._request_gen = 0
         self._loading = False
         self._cursor: str | None = None
+        self._streams: list[dict] = []
+        self._shown_count = 0
         self._list_box: Gtk.ListBox | None = None
         self._show_more_row: Gtk.ListBoxRow | None = None
         self._loading_row: Gtk.ListBoxRow | None = None
@@ -879,6 +1137,14 @@ class CategoryPage(_DiscoverBasePage):
         self._request_gen += 1
 
     def _on_refresh_clicked(self, _button) -> None:
+        if self._loading:
+            return
+        age = self.service.category_cache_age(self.game_id, self._languages)
+        if (
+            age is not None
+            and age < DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS
+        ):
+            return
         self._load_page(reset=True, force=True)
 
     # ── Data loading ─────────────────────────────────────────
@@ -886,6 +1152,9 @@ class CategoryPage(_DiscoverBasePage):
     def _load_page(self, reset: bool, force: bool = False) -> None:
         if not self.service.configured:
             self._loading = False
+            self._cursor = None
+            self._streams = []
+            self._shown_count = 0
             self._list_box = None
             self._set_content(
                 _message_page(
@@ -896,16 +1165,23 @@ class CategoryPage(_DiscoverBasePage):
             )
             return
 
+        if not reset:
+            if self._shown_count < len(self._streams):
+                self._reveal_next_streams()
+                return
+            if self._loading or not self._cursor:
+                return
+
         if reset:
             self._request_gen += 1
             self._loading = False
             self._cursor = None
+            self._streams = []
+            self._shown_count = 0
             self._list_box = None
             self._show_more_row = None
             self._loading_row = None
             self._set_content(_loading_page(_("Loading streams…")))
-        elif self._loading:
-            return
 
         self._request_gen += 1
         gen = self._request_gen
@@ -915,11 +1191,13 @@ class CategoryPage(_DiscoverBasePage):
             self._remove_show_more()
             self._append_loading_row()
 
+        languages = self._languages
         run_in_background(
             lambda: self.service.get_streams_by_game(
                 self.game_id,
-                limit=DISCOVER_PAGE_SIZE,
+                limit=DISCOVER_FETCH_LIMIT,
                 after=cursor,
+                languages=languages,
                 force=force,
             ),
             on_done=lambda result: self._on_streams_loaded(gen, reset, result),
@@ -935,23 +1213,36 @@ class CategoryPage(_DiscoverBasePage):
         self._cursor = cursor
         self._remove_loading_row()
 
-        if reset and not streams:
-            self._set_content(
-                _message_page(
-                    _("No live streams"),
-                    _("This category has no live streams right now."),
-                    icon_name="video-x-generic-symbolic",
+        if reset:
+            if not streams:
+                self._set_content(
+                    _message_page(
+                        _("No live streams"),
+                        _("This category has no live streams right now."),
+                        icon_name="video-x-generic-symbolic",
+                    )
                 )
-            )
-            return
+                return
+            self._streams = list(streams)
+            self._shown_count = 0
+            self._ensure_list_page()
+        else:
+            self._streams.extend(streams)
 
-        self._ensure_list_page()
-        for stream in streams:
+        self._reveal_next_streams()
+
+    def _reveal_next_streams(self) -> None:
+        if self._list_box is None:
+            self._ensure_list_page()
+        start = self._shown_count
+        end = min(start + DISCOVER_PAGE_SIZE, len(self._streams))
+        for stream in self._streams[start:end]:
             wrapper = Gtk.ListBoxRow()
             wrapper.set_child(_build_stream_card(self, stream))
             self._list_box.append(wrapper)
+        self._shown_count = end
         self._remove_show_more()
-        if cursor:
+        if self._shown_count < len(self._streams) or self._cursor:
             self._append_show_more()
 
     def _on_streams_error(self, gen: int, reset: bool, exc: BaseException) -> None:

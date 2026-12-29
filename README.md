@@ -166,6 +166,7 @@ python3 -m unittest discover -s tests
 | Shortcut              | Action             |
 | --------------------- | ------------------ |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd>  | Follow a streamer  |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd>  | Search streamers   |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd>  | Quick Play         |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd>  | Discover           |
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> | Refresh stream list |

@@ -37,8 +37,8 @@ from gi.repository import GLib
 
 from .config import (
     AVATAR_FETCH_SIZE,
+    DISCOVER_FETCH_LIMIT,
     DISCOVER_PAGE_SIZE,
-    DISCOVER_TOP_CATEGORIES_LIMIT,
     TWITCH_STREAMS_TIMEOUT_SECONDS,
     TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS,
     TWITCH_TOKEN_TIMEOUT_SECONDS,
@@ -382,12 +382,13 @@ class TwitchAPI:
                         "live": bool(channel.get("is_live")),
                         "started_at": channel.get("started_at"),
                         "profile_image_url": channel.get("thumbnail_url") or "",
+                        "language": channel.get("broadcaster_language") or "",
                     }
                 )
             return channels, self._cursor_from(data)
 
     def get_top_games(
-        self, limit: int = DISCOVER_TOP_CATEGORIES_LIMIT
+        self, limit: int = DISCOVER_FETCH_LIMIT
     ) -> list[dict]:
         """Return the current top Twitch categories."""
         with self._fetch_lock:
@@ -421,12 +422,15 @@ class TwitchAPI:
         game_id: str,
         limit: int = DISCOVER_PAGE_SIZE,
         after: str | None = None,
+        languages=(),
     ) -> tuple[list[dict], str | None]:
         """Fetch live streams for a category; returns ``(streams, cursor)``."""
         with self._fetch_lock:
-            params = {"game_id": game_id, "first": limit}
+            params = [("game_id", game_id), ("first", limit)]
             if after:
-                params["after"] = after
+                params.append(("after", after))
+            for language in languages:
+                params.append(("language", language))
             try:
                 response = self._request_with_auth(
                     "GET",

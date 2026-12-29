@@ -66,6 +66,7 @@ class StreamlineApplication(Adw.Application):
             "shortcuts", self.on_shortcuts_action, ["<primary>question"]
         )
         self.create_action("follow", self.on_follow_action, ["<primary>n"])
+        self.create_action("search", self.on_search_action, ["<primary>f"])
         self.create_action("quick-play", self.on_quick_play_action, ["<primary>p"])
         self.create_action("discover", self.on_discover_action, ["<primary>d"])
         self.create_action("refresh", self.on_refresh_action, ["<primary>r", "F5"])
@@ -110,6 +111,11 @@ class StreamlineApplication(Adw.Application):
         win = self.props.active_window
         if isinstance(win, StreamlineWindow):
             win.follow_streamer()
+
+    def on_search_action(self, *args):
+        win = self.props.active_window
+        if isinstance(win, StreamlineWindow):
+            win.show_streamer_search()
 
     def on_quick_play_action(self, *args):
         win = self.props.active_window

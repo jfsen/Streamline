@@ -412,6 +412,7 @@ class DiscoverApiTests(unittest.TestCase):
                         "is_live": True,
                         "started_at": "2026-01-01T00:00:00Z",
                         "thumbnail_url": "https://img/avatar.png",
+                        "broadcaster_language": "en",
                     },
                     {"display_name": "Missing login"},
                 ],
@@ -433,6 +434,7 @@ class DiscoverApiTests(unittest.TestCase):
                     "live": True,
                     "started_at": "2026-01-01T00:00:00Z",
                     "profile_image_url": "https://img/avatar.png",
+                    "language": "en",
                 }
             ],
         )
@@ -544,18 +546,31 @@ class DiscoverApiTests(unittest.TestCase):
         self.assertEqual(cursor, "c1")
         args, kwargs = api._request_with_auth.call_args
         self.assertTrue(args[1].endswith("/streams"))
-        self.assertEqual(kwargs["params"], {"game_id": "game1", "first": 10})
+        self.assertEqual(
+            kwargs["params"], [("game_id", "game1"), ("first", 10)]
+        )
         self.assertEqual(api._users.merged, [])
 
         api._request_with_auth.return_value = FakeResponse(
             {"data": [], "pagination": {}}
         )
         next_streams, next_cursor = api.get_streams_by_game(
-            "game1", limit=10, after="c1"
+            "game1", limit=10, after="c1", languages=("de", "fr")
         )
         self.assertEqual(next_streams, [])
         self.assertIsNone(next_cursor)
         self.assertEqual(api._request_with_auth.call_count, 2)
+        _args, kwargs = api._request_with_auth.call_args
+        self.assertEqual(
+            kwargs["params"],
+            [
+                ("game_id", "game1"),
+                ("first", 10),
+                ("after", "c1"),
+                ("language", "de"),
+                ("language", "fr"),
+            ],
+        )
 
 
 class FakeDiscoverTwitch:
@@ -608,9 +623,17 @@ class FakeDiscoverTwitch:
         self.search_calls.append((query, limit, after, live_only))
         return [dict(c) for c in self.search_result[0]], self.search_result[1]
 
-    def get_streams_by_game(self, game_id, limit=20, after=None):
-        self.stream_calls.append((game_id, limit, after))
-        return [dict(s) for s in self.stream_result[0]], self.stream_result[1]
+    def get_streams_by_game(self, game_id, limit=20, after=None, languages=()):
+        languages = tuple(languages)
+        self.stream_calls.append((game_id, limit, after, languages))
+        streams = [dict(s) for s in self.stream_result[0]]
+        if languages:
+            streams = [
+                stream
+                for stream in streams
+                if stream.get("language") in languages
+            ]
+        return streams, self.stream_result[1]
 
 
 class DiscoverServiceTests(unittest.TestCase):
@@ -680,8 +703,79 @@ class DiscoverServiceTests(unittest.TestCase):
 
             service.get_streams_by_game("game1", limit=10, after="c1")
             self.assertEqual(len(twitch.stream_calls), 2)
+            service.get_streams_by_game("game1", limit=10, after="c1")
+            self.assertEqual(len(twitch.stream_calls), 2)
+
+            other2 = FakeDiscoverTwitch()
+            persisted2 = DiscoverService(other2, cache_dir=Path(tmp))
+            persisted2.get_streams_by_game("game1", limit=10, after="c1")
+            self.assertEqual(other2.stream_calls, [])
+
             service.get_streams_by_game("game1", limit=10, force=True)
             self.assertEqual(len(twitch.stream_calls), 3)
+
+    def test_category_streams_language_filter_and_cache(self):
+        from src.discover_service import DiscoverService
+
+        with tempfile.TemporaryDirectory() as tmp:
+            twitch = FakeDiscoverTwitch()
+            twitch.stream_result = (
+                [
+                    {
+                        "login": "english",
+                        "name": "English",
+                        "game": "Game",
+                        "title": "Live",
+                        "viewers": 10,
+                        "started_at": None,
+                        "thumbnail_url": "",
+                        "language": "en",
+                        "live": True,
+                    },
+                    {
+                        "login": "deutsch",
+                        "name": "Deutsch",
+                        "game": "Game",
+                        "title": "Live",
+                        "viewers": 5,
+                        "started_at": None,
+                        "thumbnail_url": "",
+                        "language": "de",
+                        "live": True,
+                    },
+                ],
+                "c1",
+            )
+            service = DiscoverService(twitch, cache_dir=Path(tmp))
+
+            streams, _ = service.get_streams_by_game(
+                "game1", limit=10, languages=("de", "en")
+            )
+            self.assertEqual(
+                [s["login"] for s in streams], ["english", "deutsch"]
+            )
+            self.assertEqual(len(twitch.stream_calls), 1)
+            self.assertEqual(twitch.stream_calls[0][3], ("de", "en"))
+
+            streams, _ = service.get_streams_by_game(
+                "game1", limit=10, languages=("en",)
+            )
+            self.assertEqual([s["login"] for s in streams], ["english"])
+            self.assertEqual(len(twitch.stream_calls), 2)
+            self.assertEqual(twitch.stream_calls[-1][3], ("en",))
+
+            service.get_streams_by_game(
+                "game1", limit=10, languages=("en",)
+            )
+            self.assertEqual(len(twitch.stream_calls), 2)
+            service.get_streams_by_game(
+                "game1", limit=10, languages=("de", "en")
+            )
+            self.assertEqual(len(twitch.stream_calls), 2)
+            service.get_streams_by_game(
+                "game1", limit=10, languages=("de", "en")
+            )
+            self.assertEqual(len(twitch.stream_calls), 2)
 
 
 class TtlCacheTests(unittest.TestCase):
@@ -718,6 +812,37 @@ class TtlCacheTests(unittest.TestCase):
             self.assertIsNone(cache.get())
             cache.invalidate()
             self.assertFalse(path.exists())
+
+    def test_json_ttl_cache_age(self):
+        from src.cache import JsonTtlCache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache.json"
+            cache = JsonTtlCache(path, 60)
+            self.assertIsNone(cache.age())
+            self.assertTrue(cache.set({"value": 1}))
+            age = cache.age()
+            self.assertIsNotNone(age)
+            self.assertGreaterEqual(age, 0)
+            self.assertLess(age, 60)
+            stored = JsonFile(path).read()
+            stored["schema"] = 999
+            JsonFile(path).write(stored)
+            self.assertIsNone(cache.age())
+
+    def test_discover_category_cache_age_tracks_languages(self):
+        from src.discover_service import DiscoverService
+
+        with tempfile.TemporaryDirectory() as tmp:
+            service = DiscoverService(cache_dir=Path(tmp))
+            self.assertIsNone(service.category_cache_age("123"))
+            payload = {"limit": 100, "pages": {}}
+            service._category_cache("123", ("de", "en")).set(payload)
+            age = service.category_cache_age("123", ("EN", "de"))
+            self.assertIsNotNone(age)
+            self.assertGreaterEqual(age, 0)
+            self.assertIsNone(service.category_cache_age("123"))
+            self.assertIsNone(service.category_cache_age("123", ("fr",)))
 
 
 class ImageCacheTests(unittest.TestCase):

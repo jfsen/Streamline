@@ -37,6 +37,18 @@
 			<summary>Followed streamers</summary>
 			<description>List of followed Twitch streamers</description>
 		</key>
+		<key name="pinned-streamers" type="as">
+			<default>[]</default>
+			<summary>Pinned streamers</summary>
+			<description
+            >Streamers pinned to the top of the followed streamer list</description>
+		</key>
+		<key name="discover-languages" type="as">
+			<default>[]</default>
+			<summary>Discover languages</summary>
+			<description
+            >Languages used to filter Discover results; leave empty to show all languages</description>
+		</key>
 
         <key name="chat-alternating-background" type="b">
             <default>false</default>

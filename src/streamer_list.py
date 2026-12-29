@@ -96,9 +96,14 @@ class StreamerRowManager:
 
     def __init__(self, window):
         self.window = window
+        self.pinned_list = window.pinned_list
         self.online_list = window.online_list
         self.offline_list = window.offline_list
         self._entries: dict[str, _RowEntry] = {}
+        self._all_online: list[str] = []
+        self._all_offline: list[str] = []
+        self._info: dict = {}
+        self._filter_query = ""
         self._previous_online: set[str] = set()
         self._current_batch: _ThumbnailBatch | None = None
         self._timers: set[int] = set()
@@ -109,6 +114,11 @@ class StreamerRowManager:
     # ── Headers / CSS ────────────────────────────────────────
 
     def _build_headers(self) -> None:
+        self._pinned_header_box, self._pinned_header_label = (
+            build_group_header(_("Pinned"))
+        )
+        self.window.pinned_group.add(self._pinned_header_box)
+
         self._header_box, self._header_label = build_group_header(_("Online"))
 
         self._pill_box = Gtk.Box(spacing=0)
@@ -591,26 +601,84 @@ class StreamerRowManager:
 
     # ── Row CRUD ─────────────────────────────────────────────
 
+    def set_filter(self, query: str) -> None:
+        """Filter visible rows by streamer name or category."""
+        query = (query or "").strip()
+        if query == self._filter_query:
+            return
+        self._filter_query = query
+        self._apply_filter()
+
+    def _matches_filter(self, streamer: str, info: dict) -> bool:
+        terms = self._filter_query.casefold().split()
+        if not terms:
+            return True
+        display = self._display_name(streamer) or ""
+        game = (info or {}).get("game", "") or ""
+        haystack = f"{streamer} {display} {game}".casefold()
+        return all(term in haystack for term in terms)
+
+    def _apply_filter(self) -> None:
+        pinned_lower = {s.lower() for s in self.window.pinned_streamers}
+        pinned_names: list[str] = []
+        online_names: list[str] = []
+        offline_names: list[str] = []
+
+        for streamer in self._all_online:
+            info = self._info.get(streamer, {})
+            if not self._matches_filter(streamer, info):
+                continue
+            if streamer.lower() in pinned_lower:
+                pinned_names.append(streamer)
+            else:
+                online_names.append(streamer)
+        for streamer in self._all_offline:
+            if not self._matches_filter(streamer, {}):
+                continue
+            if streamer.lower() in pinned_lower:
+                pinned_names.append(streamer)
+            else:
+                offline_names.append(streamer)
+
+        pinned_names.sort(key=str.lower)
+        pinned_entries = [
+            self._entries[s] for s in pinned_names if s in self._entries
+        ]
+        online_entries = [
+            self._entries[s] for s in online_names if s in self._entries
+        ]
+        offline_entries = [
+            self._entries[s] for s in offline_names if s in self._entries
+        ]
+
+        has_results = bool(pinned_entries or online_entries or offline_entries)
+        self.window.pinned_group.set_visible(bool(pinned_entries))
+        self.window.search_empty_group.set_visible(
+            bool(self._filter_query) and not has_results
+        )
+        if self._filter_query:
+            self.window.online_group.set_visible(bool(online_entries))
+            self.window.offline_group.set_visible(bool(offline_entries))
+        else:
+            self.window.online_group.set_visible(True)
+            self.window.offline_group.set_visible(True)
+
+        self._sync_lists(pinned_entries, online_entries, offline_entries)
+
     def add_new_streamer(self, username: str):
-        """Insert a new offline streamer row in alphabetical order."""
+        """Insert a new offline streamer row."""
         lower = username.lower()
         for existing in self._entries.values():
             if existing.streamer.lower() == lower:
                 return existing.list_child
+        if lower not in {s.lower() for s in self._all_offline} and lower not in {
+            s.lower() for s in self._all_online
+        }:
+            self._all_offline.append(username)
+            self._all_offline.sort(key=str.lower)
         entry = self._make_entry(username, {}, "offline")
         self._entries[username] = entry
-
-        by_child = {e.list_child: e for e in self._entries.values()}
-        index = 0
-        child = self.offline_list.get_first_child()
-        while child is not None:
-            other = by_child.get(child)
-            if other is not None and other.streamer.lower() > username.lower():
-                break
-            index += 1
-            child = child.get_next_sibling()
-
-        self.offline_list.insert(entry.list_child, index)
+        self._apply_filter()
         return entry.list_child
 
     def remove_streamer_row(self, username: str) -> None:
@@ -621,15 +689,29 @@ class StreamerRowManager:
         parent = entry.list_child.get_parent()
         if parent is not None:
             parent.remove(entry.list_child)
+        lower = username.lower()
+        self._all_online = [s for s in self._all_online if s.lower() != lower]
+        self._all_offline = [
+            s for s in self._all_offline if s.lower() != lower
+        ]
+        self._info = {
+            key: value
+            for key, value in self._info.items()
+            if key.lower() != lower
+        }
+        self._apply_filter()
 
     def update_rows(self, online_streamers, offline_streamers, streamer_info) -> None:
-        """Update the online and offline streamer lists.
+        """Update the pinned, online and offline streamer lists.
 
         Rows whose content and appearance haven't changed are reused;
         only changed rows are rebuilt.
         """
         online = sorted(online_streamers, key=str.lower)
         offline = sorted(offline_streamers, key=str.lower)
+        self._all_online = list(online)
+        self._all_offline = list(offline)
+        self._info = dict(streamer_info)
 
         current_online = set(online)
         new_online: set[str] = set()
@@ -651,38 +733,45 @@ class StreamerRowManager:
         )
 
         self._current_batch = _ThumbnailBatch()
+        pinned_lower = {s.lower() for s in self.window.pinned_streamers}
 
         new_entries: dict[str, _RowEntry] = {}
-        online_entries: list[_RowEntry] = []
-        offline_entries: list[_RowEntry] = []
-
         for streamer in online:
             info = streamer_info.get(streamer, {})
-            role = self._role_for(streamer, info)
-            entry = self._reuse_or_create(streamer, info, role)
-            new_entries[streamer] = entry
-            online_entries.append(entry)
+            if streamer.lower() in pinned_lower:
+                # Pinned rows stay compact action rows and are not
+                # subdivided into online/offline sections.
+                role = "online-row"
+            else:
+                role = self._role_for(streamer, info)
+            new_entries[streamer] = self._reuse_or_create(streamer, info, role)
 
         for streamer in offline:
-            entry = self._reuse_or_create(streamer, {}, "offline")
-            new_entries[streamer] = entry
-            offline_entries.append(entry)
+            new_entries[streamer] = self._reuse_or_create(
+                streamer, {}, "offline"
+            )
 
         self._entries = new_entries
-        self._sync_list(self.online_list, online_entries)
-        self._sync_list(self.offline_list, offline_entries)
+        self._apply_filter()
 
-        for entry in online_entries:
-            if entry.streamer in new_online:
-                entry.widget.add_css_class("just-went-online")
-                self._add_timeout(
-                    ROW_HIGHLIGHT_MS, self._start_highlight_fade, entry.widget
-                )
+        for streamer in online:
+            if streamer in new_online:
+                entry = new_entries.get(streamer)
+                if entry is not None:
+                    entry.widget.add_css_class("just-went-online")
+                    self._add_timeout(
+                        ROW_HIGHLIGHT_MS,
+                        self._start_highlight_fade,
+                        entry.widget,
+                    )
 
         if new_online or new_offline:
             self._show_pill(len(new_online), len(new_offline))
 
-        if scroll_value > 0 and scrolled is not None:
+        if scrolled is not None:
+            # Always restore, including the top position (value 0); moving a
+            # row between sections can otherwise leave the view scrolled to
+            # the row's new location.
             GLib.idle_add(self._restore_scroll, scrolled, scroll_value)
 
     def _reuse_or_create(self, streamer: str, info: dict, role: str) -> _RowEntry:
@@ -697,11 +786,27 @@ class StreamerRowManager:
         return self._make_entry(streamer, info, role)
 
     @staticmethod
-    def _sync_list(list_box: Gtk.ListBox, entries: list[_RowEntry]) -> None:
+    def _clear_list(list_box: Gtk.ListBox) -> None:
         while child := list_box.get_first_child():
             list_box.remove(child)
-        for entry in entries:
-            list_box.append(entry.list_child)
+
+    def _sync_lists(
+        self,
+        pinned_entries: list[_RowEntry],
+        online_entries: list[_RowEntry],
+        offline_entries: list[_RowEntry],
+    ) -> None:
+        # Detach every list before re-appending.  Reused rows may move
+        # between sections (e.g. Online -> Pinned); appending while still
+        # parented corrupts Gtk.ListBox's child bookkeeping.
+        for list_box in (self.pinned_list, self.online_list, self.offline_list):
+            self._clear_list(list_box)
+        for entry in pinned_entries:
+            self.pinned_list.append(entry.list_child)
+        for entry in online_entries:
+            self.online_list.append(entry.list_child)
+        for entry in offline_entries:
+            self.offline_list.append(entry.list_child)
 
     @staticmethod
     def _restore_scroll(scrolled: Gtk.ScrolledWindow, value: float) -> bool:

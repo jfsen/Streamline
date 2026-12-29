@@ -16,6 +16,7 @@ src/config.py
 src/dialogs.py
 src/discover_page.py
 src/formatting.py
+src/language_dialog.py
 src/main.py
 src/player.py
 src/preferences.py

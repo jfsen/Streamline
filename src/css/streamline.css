@@ -242,11 +242,17 @@ list.boxed-list.streamer-list
 }
 
 /* ── Discover ── */
-.discover-search-entry {
+.discover-search-entry,
+.language-search-entry,
+.streamer-search-entry {
     border-radius: 999px;
     min-height: 38px;
     padding-left: 14px;
     padding-right: 14px;
+}
+
+.language-check {
+    color: @accent_color;
 }
 
 .discover-category-art {

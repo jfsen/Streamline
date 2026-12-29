@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 16:32+0100\n"
+"POT-Creation-Date: 2026-12-29 18:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: data/org.jfsen.Streamline.desktop.in:2
-#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:143
+#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:162
 #: src/window.ui:6
 msgid "Streamline"
 msgstr ""
@@ -100,133 +100,150 @@ msgstr ""
 msgid "List of followed Twitch streamers"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:43
-msgid "Alternating chat background"
+#: data/org.jfsen.Streamline.gschema.xml:42
+msgid "Pinned streamers"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:45 src/preferences.ui:270
-msgid "Show alternating background colors on chat messages"
+#: data/org.jfsen.Streamline.gschema.xml:44
+msgid "Streamers pinned to the top of the followed streamer list"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:49
-msgid "Disable emote animations"
+#: data/org.jfsen.Streamline.gschema.xml:48
+msgid "Discover languages"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:51
-msgid "Use static emote images to reduce CPU and GPU usage"
+#: data/org.jfsen.Streamline.gschema.xml:50
+msgid ""
+"Languages used to filter Discover results; leave empty to show all languages"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:55
-msgid "Highlight first messages"
+msgid "Alternating chat background"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:57
-msgid "Show a blue tint behind a user's first message in the channel"
+#: data/org.jfsen.Streamline.gschema.xml:57 src/preferences.ui:270
+msgid "Show alternating background colors on chat messages"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:61
-msgid "Highlight moderator messages"
+msgid "Disable emote animations"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:63
-msgid "Show a green tint behind messages from moderators"
+msgid "Use static emote images to reduce CPU and GPU usage"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:67
-msgid "Highlight VIP messages"
+msgid "Highlight first messages"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:69
-msgid "Show a pink tint behind messages from VIPs"
+msgid "Show a blue tint behind a user's first message in the channel"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:73
-msgid "Highlight Partner messages"
+msgid "Highlight moderator messages"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:75
-msgid "Show a purple tint behind messages from Twitch Partners"
+msgid "Show a green tint behind messages from moderators"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:79
-msgid "Highlight broadcaster messages"
+msgid "Highlight VIP messages"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:81
-msgid "Show a red tint behind messages from the broadcaster"
+msgid "Show a pink tint behind messages from VIPs"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:85
-msgid "Show profile pictures on play buttons"
+msgid "Highlight Partner messages"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:87
+msgid "Show a purple tint behind messages from Twitch Partners"
+msgstr ""
+
+#: data/org.jfsen.Streamline.gschema.xml:91
+msgid "Highlight broadcaster messages"
+msgstr ""
+
+#: data/org.jfsen.Streamline.gschema.xml:93
+msgid "Show a red tint behind messages from the broadcaster"
+msgstr ""
+
+#: data/org.jfsen.Streamline.gschema.xml:97
+msgid "Show profile pictures on play buttons"
+msgstr ""
+
+#: data/org.jfsen.Streamline.gschema.xml:99
 msgid ""
 "Replace the play icon with the streamer's profile picture when available"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:91
+#: data/org.jfsen.Streamline.gschema.xml:103
 msgid "Show VOD thumbnails"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:93
+#: data/org.jfsen.Streamline.gschema.xml:105
 msgid "Display thumbnail previews for VODs as cards instead of a plain list"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:97
+#: data/org.jfsen.Streamline.gschema.xml:109
 msgid "Show stream thumbnails"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:99
+#: data/org.jfsen.Streamline.gschema.xml:111
 msgid "Display live preview thumbnails for online streams as cards"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:103
+#: data/org.jfsen.Streamline.gschema.xml:115
 msgid "Auto-refresh"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:105
+#: data/org.jfsen.Streamline.gschema.xml:117
 msgid "Automatically refresh followed streams at a set interval"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:109
+#: data/org.jfsen.Streamline.gschema.xml:121
 msgid "Auto-refresh interval"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:111
+#: data/org.jfsen.Streamline.gschema.xml:123
 msgid "Seconds between automatic stream refreshes (180, 300, 600, or 900)"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:115
+#: data/org.jfsen.Streamline.gschema.xml:127
 msgid "Live notifications"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:117
+#: data/org.jfsen.Streamline.gschema.xml:129
 msgid ""
 "Notify when followed streamers go live; per-streamer notification choices in "
 "streamer menus still apply"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:121
+#: data/org.jfsen.Streamline.gschema.xml:133
 msgid "Muted streamers"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:123
+#: data/org.jfsen.Streamline.gschema.xml:135
 msgid "Streamers muted when the global live notifications setting is enabled"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:127
+#: data/org.jfsen.Streamline.gschema.xml:139
 msgid "Notify-only streamers"
 msgstr ""
 
-#: data/org.jfsen.Streamline.gschema.xml:129
+#: data/org.jfsen.Streamline.gschema.xml:141
 msgid ""
 "Streamers that still notify when the global live notifications setting is "
 "disabled"
 msgstr ""
 
 #. Translators: Replace "translator-credits" with your name/username.
-#: src/app.py:96
+#: src/app.py:97
 msgid "translator-credits"
 msgstr ""
 
@@ -595,12 +612,12 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: src/dialogs.py:65 src/streamer_menu.py:115
+#: src/dialogs.py:65 src/streamer_menu.py:132
 msgid "Unfollow"
 msgstr ""
 
-#: src/dialogs.py:78 src/dialogs.py:82 src/discover_page.py:119
-#: src/window.py:529
+#: src/dialogs.py:78 src/dialogs.py:82 src/discover_page.py:120
+#: src/window.py:604
 msgid "Follow"
 msgstr ""
 
@@ -608,7 +625,7 @@ msgstr ""
 msgid "Enter the streamer username (separate multiple with commas):"
 msgstr ""
 
-#: src/dialogs.py:98 src/window.py:530
+#: src/dialogs.py:98 src/window.py:608
 msgid "Quick Play"
 msgstr ""
 
@@ -620,197 +637,206 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
-#: src/discover_page.py:95 src/vod_page.py:209
+#: src/discover_page.py:96 src/vod_page.py:209
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 
-#: src/discover_page.py:119
+#: src/discover_page.py:120
 msgid "Following"
 msgstr ""
 
-#: src/discover_page.py:175 src/preferences.py:349 src/window.py:448
+#: src/discover_page.py:176 src/preferences.py:349 src/window.py:496
 msgid "Could not reach the Twitch API"
 msgstr ""
 
-#: src/discover_page.py:179 src/window.py:459
+#: src/discover_page.py:180 src/window.py:507
 #, python-brace-format
 msgid "'{}' is invalid"
 msgstr ""
 
-#: src/discover_page.py:185
+#: src/discover_page.py:186
 #, python-brace-format
 msgid "Followed {}"
 msgstr ""
 
-#: src/discover_page.py:187 src/window.py:464
+#: src/discover_page.py:188 src/window.py:512
 #, python-brace-format
 msgid "Already following {}"
 msgstr ""
 
-#: src/discover_page.py:189
+#: src/discover_page.py:190
 #, python-brace-format
 msgid "Unfollowed {}"
 msgstr ""
 
-#: src/discover_page.py:217
+#: src/discover_page.py:218
 msgid "Watch"
 msgstr ""
 
-#: src/discover_page.py:218
+#: src/discover_page.py:219
 msgid "Open chat"
 msgstr ""
 
-#: src/discover_page.py:219 src/streamer_menu.py:88
+#: src/discover_page.py:220 src/streamer_menu.py:88
 msgid "Show VODs"
 msgstr ""
 
-#: src/discover_page.py:220 src/streamer_list.py:334
+#: src/discover_page.py:221 src/streamer_list.py:344
 msgid "Open in browser"
 msgstr ""
 
-#: src/discover_page.py:231 src/streamer_list.py:343
+#: src/discover_page.py:232 src/streamer_list.py:353
 msgid "More"
 msgstr ""
 
-#: src/discover_page.py:261 src/discover_page.py:331 src/streamer_list.py:394
+#: src/discover_page.py:262 src/discover_page.py:332 src/streamer_list.py:404
 msgid "No category"
 msgstr ""
 
-#: src/discover_page.py:334 src/streamer_list.py:492
+#: src/discover_page.py:335 src/streamer_list.py:502
 #, python-brace-format
 msgid "{} — {} viewers"
 msgstr ""
 
-#: src/discover_page.py:388 src/streamer_list.py:279 src/streamer_list.py:304
+#: src/discover_page.py:389 src/streamer_list.py:289 src/streamer_list.py:314
 msgid "Play stream"
 msgstr ""
 
-#: src/discover_page.py:404 src/preferences.ui:94 src/window.ui:24
+#: src/discover_page.py:405 src/preferences.ui:94 src/window.ui:24
 msgid "Refresh"
 msgstr ""
 
-#: src/discover_page.py:478
-msgid "Refresh Discover"
+#: src/discover_page.py:442
+#, python-brace-format
+msgid "Languages: {}"
 msgstr ""
 
-#: src/discover_page.py:494 src/window.py:531 src/window.ui:39
+#: src/discover_page.py:443 src/language_dialog.py:89 src/language_dialog.py:99
+msgid "Languages"
+msgstr ""
+
+#: src/discover_page.py:597 src/window.py:609 src/window.ui:39
 msgid "Discover"
 msgstr ""
 
-#: src/discover_page.py:504
+#: src/discover_page.py:608
 msgid "Search Twitch channels"
 msgstr ""
 
-#: src/discover_page.py:534 src/discover_page.py:671 src/discover_page.py:892
+#: src/discover_page.py:637 src/discover_page.py:817 src/discover_page.py:1161
 msgid "Twitch API is not configured"
 msgstr ""
 
-#: src/discover_page.py:535
+#: src/discover_page.py:638
 msgid "Add your Twitch credentials to browse categories."
 msgstr ""
 
-#: src/discover_page.py:545 src/discover_page.py:636
+#: src/discover_page.py:648 src/discover_page.py:797
 msgid "Loading top categories…"
 msgstr ""
 
-#: src/discover_page.py:571
+#: src/discover_page.py:676
 msgid "Could not load categories"
 msgstr ""
 
-#: src/discover_page.py:572
+#: src/discover_page.py:677
 msgid "Failed to load categories."
 msgstr ""
 
-#: src/discover_page.py:580
+#: src/discover_page.py:714 src/discover_page.py:1297 src/vod_page.py:390
+msgid "Show more…"
+msgstr ""
+
+#: src/discover_page.py:741
 msgid "Top Categories"
 msgstr ""
 
-#: src/discover_page.py:583
+#: src/discover_page.py:746
 msgid "No categories found"
 msgstr ""
 
-#: src/discover_page.py:672
+#: src/discover_page.py:818
 msgid "Add your Twitch credentials to search channels."
 msgstr ""
 
-#: src/discover_page.py:731
+#: src/discover_page.py:882
 msgid "Searching channels…"
 msgstr ""
 
-#: src/discover_page.py:785
+#: src/discover_page.py:935
 msgid "Could not load more results"
 msgstr ""
 
-#: src/discover_page.py:789
+#: src/discover_page.py:939
 msgid "Search failed"
 msgstr ""
 
-#: src/discover_page.py:790
+#: src/discover_page.py:940
 msgid "Failed to search channels."
 msgstr ""
 
-#: src/discover_page.py:804
-msgid "Channels"
-msgstr ""
-
-#: src/discover_page.py:807
-msgid "No channels found"
-msgstr ""
-
-#: src/discover_page.py:808
-msgid "Try a different search"
-msgstr ""
-
-#: src/discover_page.py:818 src/streamer_list.py:112
-msgid "Online"
-msgstr ""
-
-#: src/discover_page.py:818 src/streamer_list.py:126
-msgid "Offline"
-msgstr ""
-
-#: src/discover_page.py:829 src/discover_page.py:1022
+#: src/discover_page.py:1013 src/discover_page.py:1313
 msgid "Loading more…"
 msgstr ""
 
-#: src/discover_page.py:833
+#: src/discover_page.py:1016
 msgid "Show more results"
 msgstr ""
 
-#: src/discover_page.py:863
+#: src/discover_page.py:1076
+msgid "Channels"
+msgstr ""
+
+#: src/discover_page.py:1078
+msgid "Try a different search"
+msgstr ""
+
+#: src/discover_page.py:1080
+msgid "Try a different search or language"
+msgstr ""
+
+#: src/discover_page.py:1084
+msgid "No channels found"
+msgstr ""
+
+#: src/discover_page.py:1094 src/streamer_list.py:122
+msgid "Online"
+msgstr ""
+
+#: src/discover_page.py:1095 src/streamer_list.py:136
+msgid "Offline"
+msgstr ""
+
+#: src/discover_page.py:1118
 msgid "Refresh streams"
 msgstr ""
 
-#: src/discover_page.py:893
+#: src/discover_page.py:1162
 msgid "Add your Twitch credentials to browse live streams."
 msgstr ""
 
-#: src/discover_page.py:906
+#: src/discover_page.py:1184
 msgid "Loading streams…"
 msgstr ""
 
-#: src/discover_page.py:941
+#: src/discover_page.py:1220
 msgid "No live streams"
 msgstr ""
 
-#: src/discover_page.py:942
+#: src/discover_page.py:1221
 msgid "This category has no live streams right now."
 msgstr ""
 
-#: src/discover_page.py:965
+#: src/discover_page.py:1256
 msgid "Could not load streams"
 msgstr ""
 
-#: src/discover_page.py:966
+#: src/discover_page.py:1257
 msgid "Failed to load live streams."
 msgstr ""
 
-#: src/discover_page.py:972
+#: src/discover_page.py:1263
 msgid "Could not load more streams"
-msgstr ""
-
-#: src/discover_page.py:1006 src/vod_page.py:390
-msgid "Show more…"
 msgstr ""
 
 #: src/formatting.py:33
@@ -903,6 +929,168 @@ msgstr ""
 #: src/formatting.py:104
 #, python-brace-format
 msgid "{}h {}m"
+msgstr ""
+
+#: src/language_dialog.py:32
+msgid "Arabic"
+msgstr ""
+
+#: src/language_dialog.py:33
+msgid "Bulgarian"
+msgstr ""
+
+#: src/language_dialog.py:34
+msgid "Czech"
+msgstr ""
+
+#: src/language_dialog.py:35
+msgid "Danish"
+msgstr ""
+
+#: src/language_dialog.py:36
+msgid "German"
+msgstr ""
+
+#: src/language_dialog.py:37
+msgid "Greek"
+msgstr ""
+
+#: src/language_dialog.py:38
+msgid "English"
+msgstr ""
+
+#: src/language_dialog.py:39
+msgid "Spanish"
+msgstr ""
+
+#: src/language_dialog.py:40
+msgid "Estonian"
+msgstr ""
+
+#: src/language_dialog.py:41
+msgid "Finnish"
+msgstr ""
+
+#: src/language_dialog.py:42
+msgid "French"
+msgstr ""
+
+#: src/language_dialog.py:43
+msgid "Hebrew"
+msgstr ""
+
+#: src/language_dialog.py:44
+msgid "Hindi"
+msgstr ""
+
+#: src/language_dialog.py:45
+msgid "Croatian"
+msgstr ""
+
+#: src/language_dialog.py:46
+msgid "Hungarian"
+msgstr ""
+
+#: src/language_dialog.py:47
+msgid "Indonesian"
+msgstr ""
+
+#: src/language_dialog.py:48
+msgid "Italian"
+msgstr ""
+
+#: src/language_dialog.py:49
+msgid "Japanese"
+msgstr ""
+
+#: src/language_dialog.py:50
+msgid "Korean"
+msgstr ""
+
+#: src/language_dialog.py:51
+msgid "Lithuanian"
+msgstr ""
+
+#: src/language_dialog.py:52
+msgid "Latvian"
+msgstr ""
+
+#: src/language_dialog.py:53
+msgid "Malay"
+msgstr ""
+
+#: src/language_dialog.py:54
+msgid "Dutch"
+msgstr ""
+
+#: src/language_dialog.py:55
+msgid "Norwegian"
+msgstr ""
+
+#: src/language_dialog.py:56
+msgid "Polish"
+msgstr ""
+
+#: src/language_dialog.py:57
+msgid "Portuguese"
+msgstr ""
+
+#: src/language_dialog.py:58
+msgid "Romanian"
+msgstr ""
+
+#: src/language_dialog.py:59
+msgid "Russian"
+msgstr ""
+
+#: src/language_dialog.py:60
+msgid "Slovak"
+msgstr ""
+
+#: src/language_dialog.py:61
+msgid "Slovenian"
+msgstr ""
+
+#: src/language_dialog.py:62
+msgid "Serbian"
+msgstr ""
+
+#: src/language_dialog.py:63
+msgid "Swedish"
+msgstr ""
+
+#: src/language_dialog.py:64
+msgid "Thai"
+msgstr ""
+
+#: src/language_dialog.py:65
+msgid "Turkish"
+msgstr ""
+
+#: src/language_dialog.py:66
+msgid "Ukrainian"
+msgstr ""
+
+#: src/language_dialog.py:67
+msgid "Vietnamese"
+msgstr ""
+
+#: src/language_dialog.py:68
+msgid "Chinese"
+msgstr ""
+
+#: src/language_dialog.py:106
+msgid ""
+"Select languages to filter Discover. Leave none selected to show all "
+"languages."
+msgstr ""
+
+#: src/language_dialog.py:120
+msgid "Search languages"
+msgstr ""
+
+#: src/language_dialog.py:166
+msgid "No languages found"
 msgstr ""
 
 #: src/player.py:133 src/vod_page.py:410
@@ -1069,7 +1257,7 @@ msgstr ""
 msgid "All streamers already followed"
 msgstr ""
 
-#: src/preferences.ui:7 src/window.py:523
+#: src/preferences.ui:7 src/window.py:598
 msgid "Preferences"
 msgstr ""
 
@@ -1277,27 +1465,31 @@ msgstr ""
 msgid "Red tint for messages from the broadcaster"
 msgstr ""
 
-#: src/streamer_list.py:219 src/streamer_list.py:230 src/streamer_list.py:393
-#: src/window.py:623
+#: src/streamer_list.py:118
+msgid "Pinned"
+msgstr ""
+
+#: src/streamer_list.py:229 src/streamer_list.py:240 src/streamer_list.py:403
+#: src/window.py:701
 msgid "N/A"
 msgstr ""
 
-#: src/streamer_list.py:220 src/window.py:621
+#: src/streamer_list.py:230 src/window.py:699
 msgid "Unknown"
 msgstr ""
 
-#: src/streamer_list.py:221
+#: src/streamer_list.py:231
 #, python-brace-format
 msgid ""
 "{}\n"
 "{} viewers"
 msgstr ""
 
-#: src/streamer_list.py:224 src/streamer_list.py:432
+#: src/streamer_list.py:234 src/streamer_list.py:442
 msgid "No title"
 msgstr ""
 
-#: src/streamer_list.py:231
+#: src/streamer_list.py:241
 #, python-brace-format
 msgid ""
 "Title: {}\n"
@@ -1310,6 +1502,14 @@ msgstr ""
 
 #: src/streamer_menu.py:73
 msgid "Open as floating overlay"
+msgstr ""
+
+#: src/streamer_menu.py:116 src/streamer_menu.py:156
+msgid "Pin to Top"
+msgstr ""
+
+#: src/streamer_menu.py:156
+msgid "Unpin from Top"
 msgstr ""
 
 #: src/vod_page.py:57
@@ -1329,7 +1529,7 @@ msgstr ""
 msgid "Twitch API is not configured."
 msgstr ""
 
-#: src/vod_page.py:228 src/window.py:256
+#: src/vod_page.py:228 src/window.py:298
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr ""
@@ -1358,91 +1558,95 @@ msgstr ""
 msgid "Refresh VODs"
 msgstr ""
 
-#: src/window.py:248
+#: src/window.py:290
 msgid "API not available"
 msgstr ""
 
-#: src/window.py:275
+#: src/window.py:317
 msgid "Stream data refreshed"
 msgstr ""
 
-#: src/window.py:292
+#: src/window.py:334
 msgid "Connection Error"
 msgstr ""
 
-#: src/window.py:294
+#: src/window.py:336
 msgid "Could not fetch streamer data. Please check your internet connection."
 msgstr ""
 
-#: src/window.py:302
+#: src/window.py:344
 msgid "Authentication Error"
 msgstr ""
 
-#: src/window.py:304
+#: src/window.py:346
 msgid ""
 "API authentication failed (HTTP 401). Check your Twitch Client ID and Client "
 "Secret in config.py."
 msgstr ""
 
-#: src/window.py:310
+#: src/window.py:352
 msgid "API Rate Limit"
 msgstr ""
 
-#: src/window.py:312
+#: src/window.py:354
 msgid ""
 "API rate limit reached. Please wait a few minutes before refreshing again."
 msgstr ""
 
-#: src/window.py:318 src/window.py:325
+#: src/window.py:360 src/window.py:367
 msgid "API Error"
 msgstr ""
 
-#: src/window.py:319
+#: src/window.py:361
 #, python-brace-format
 msgid "HTTP error {} occurred while fetching streamer data."
 msgstr ""
 
-#: src/window.py:326
+#: src/window.py:368
 #, python-brace-format
 msgid "Failed to fetch streamer data: {}"
 msgstr ""
 
-#: src/window.py:454
+#: src/window.py:502
 #, python-brace-format
 msgid "Added {}"
 msgstr ""
 
-#: src/window.py:456
+#: src/window.py:504
 #, python-brace-format
 msgid "Added {} streamers"
 msgstr ""
 
-#: src/window.py:461
+#: src/window.py:509
 #, python-brace-format
 msgid "{} invalid names"
 msgstr ""
 
-#: src/window.py:466
+#: src/window.py:514
 msgid "Already following"
 msgstr ""
 
-#: src/window.py:522
+#: src/window.py:597
 msgid "Application"
 msgstr ""
 
-#: src/window.py:524
+#: src/window.py:599
 msgid "Show Shortcuts"
 msgstr ""
 
-#: src/window.py:525
+#: src/window.py:600
 msgid "Quit"
 msgstr ""
 
-#: src/window.py:528
+#: src/window.py:603
 msgid "Stream Management"
 msgstr ""
 
-#: src/window.py:533 src/window.py:538 src/window.py:540
+#: src/window.py:606
+msgid "Search Streamers"
+msgstr ""
+
+#: src/window.py:611 src/window.py:616 src/window.py:618
 msgid "Refresh Streams"
 msgstr ""
 
@@ -1450,14 +1654,22 @@ msgstr ""
 msgid "Main Menu"
 msgstr ""
 
-#: src/window.ui:81
+#: src/window.ui:74
+msgid "Search streamers and categories"
+msgstr ""
+
+#: src/window.ui:107
+msgid "No streamers found"
+msgstr ""
+
+#: src/window.ui:126
 msgid "_Preferences"
 msgstr ""
 
-#: src/window.ui:88
+#: src/window.ui:133
 msgid "_Keyboard Shortcuts"
 msgstr ""
 
-#: src/window.ui:92
+#: src/window.ui:137
 msgid "_About Streamline"
 msgstr ""

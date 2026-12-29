@@ -69,10 +69,14 @@ class StreamlineWindow(Adw.ApplicationWindow):
     __gtype_name__ = "StreamlineWindow"
 
     refresh_button = Gtk.Template.Child()
+    pinned_group = Gtk.Template.Child()
     online_group = Gtk.Template.Child()
     offline_group = Gtk.Template.Child()
+    search_empty_group = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
     discover_button = Gtk.Template.Child()
+    streamer_search_revealer = Gtk.Template.Child()
+    streamer_search_entry = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -101,6 +105,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
                 "changed::show-stream-thumbnails", self._on_row_pref_changed
             ),
             self.settings.connect("changed::streamers", self._on_streamers_changed),
+            self.settings.connect(
+                "changed::pinned-streamers", self._on_pinned_changed
+            ),
         ]
 
         self._streamer_service = StreamerService(self.settings)
@@ -113,6 +120,11 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self.dialogs = StreamlineDialogs(self)
 
         # ── Streamer lists ──────────────────────────────────
+        self.pinned_list = Gtk.ListBox()
+        self.pinned_list.add_css_class("boxed-list")
+        self.pinned_list.add_css_class("streamer-list")
+        self.pinned_list.set_selection_mode(Gtk.SelectionMode.NONE)
+
         self.online_list = Gtk.ListBox()
         self.online_list.add_css_class("boxed-list")
         self.online_list.add_css_class("streamer-list")
@@ -126,6 +138,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         # Must be created before adding lists to groups, because it inserts
         # custom headers as each group's first child.
         self.row_manager = StreamerRowManager(self)
+        self.pinned_group.add(self.pinned_list)
         self.online_group.add(self.online_list)
         self.offline_group.add(self.offline_list)
 
@@ -133,6 +146,12 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
         self.refresh_button.connect("clicked", self.on_refresh_button_clicked)
         self.discover_button.connect("clicked", self.show_discover_page)
+        self.streamer_search_entry.connect(
+            "search-changed", self._on_streamer_search_changed
+        )
+        self.streamer_search_entry.connect(
+            "stop-search", self._on_streamer_search_stop
+        )
 
         # ── Navigation ──────────────────────────────────────
         self.navigation_view = Adw.NavigationView()
@@ -165,6 +184,29 @@ class StreamlineWindow(Adw.ApplicationWindow):
     @property
     def show_stream_thumbnails(self) -> bool:
         return self.settings.get_boolean("show-stream-thumbnails")
+
+    @property
+    def pinned_streamers(self) -> list[str]:
+        return list(self.settings.get_strv("pinned-streamers"))
+
+    def is_pinned(self, streamer: str) -> bool:
+        lower = streamer.lower()
+        return any(s.lower() == lower for s in self.pinned_streamers)
+
+    def toggle_pin(self, streamer: str) -> None:
+        # The row may move between sections; drop focus so GTK does not
+        # scroll the moved row (e.g. to the bottom of the offline list)
+        # into view.
+        self.set_focus(None)
+        lower = streamer.lower()
+        pinned = self.pinned_streamers
+        if any(s.lower() == lower for s in pinned):
+            pinned = [s for s in pinned if s.lower() != lower]
+        else:
+            pinned.append(lower)
+        self.settings.set_value(
+            "pinned-streamers", GLib.Variant("as", sorted(set(pinned)))
+        )
 
     # ── Startup ──────────────────────────────────────────────
 
@@ -348,6 +390,12 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     def _on_row_pref_changed(self, _settings, _key):
         """Rebuild rows when a preference affecting row rendering changes."""
+        self._refresh_rows_from_cache()
+
+    def _on_pinned_changed(self, _settings, _key):
+        self._refresh_rows_from_cache()
+
+    def _refresh_rows_from_cache(self):
         current = self.all_streamers
         online_set = {s.lower() for s in self.last_online}
         online = [s for s in current if s.lower() in online_set]
@@ -492,8 +540,35 @@ class StreamlineWindow(Adw.ApplicationWindow):
             logger.info("Added streamer (external): %s", name)
         if added:
             self.start_avatar_downloads([], added)
+        if removed:
+            removed_lower = {name.lower() for name in removed}
+            pinned = self.pinned_streamers
+            kept = [s for s in pinned if s.lower() not in removed_lower]
+            if len(kept) != len(pinned):
+                self.settings.set_value(
+                    "pinned-streamers", GLib.Variant("as", kept)
+                )
 
     # ── Quick play ───────────────────────────────────────────
+
+    def show_streamer_search(self, *args):
+        """Reveal and focus the follow-list search entry."""
+        for _ in range(16):
+            if self.navigation_view.get_visible_page() is self.main_page:
+                break
+            self.navigation_view.pop()
+        self.streamer_search_revealer.set_reveal_child(True)
+        self.streamer_search_entry.grab_focus()
+        self.streamer_search_entry.select_region(
+            0, len(self.streamer_search_entry.get_text())
+        )
+
+    def _on_streamer_search_changed(self, entry):
+        self.row_manager.set_filter(entry.get_text())
+
+    def _on_streamer_search_stop(self, entry):
+        entry.set_text("")
+        self.streamer_search_revealer.set_reveal_child(False)
 
     def quick_play(self, *args):
         self.dialogs.show_quick_play_dialog(self._handle_quick_play)
@@ -527,6 +602,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
         stream_section = Adw.ShortcutsSection(title=_("Stream Management"))
         stream_section.add(Adw.ShortcutsItem.new(_("Follow"), "<primary>n"))
+        stream_section.add(
+            Adw.ShortcutsItem.new(_("Search Streamers"), "<primary>f")
+        )
         stream_section.add(Adw.ShortcutsItem.new(_("Quick Play"), "<primary>p"))
         stream_section.add(Adw.ShortcutsItem.new(_("Discover"), "<primary>d"))
         try:
