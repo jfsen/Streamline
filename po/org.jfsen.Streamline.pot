@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 23:07+0100\n"
+"POT-Creation-Date: 2026-12-29 23:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: data/org.jfsen.Streamline.desktop.in:2
-#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:175
+#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:186
 #: src/window.ui:6
 msgid "Streamline"
 msgstr ""
@@ -608,7 +608,7 @@ msgid "Are you sure you want to unfollow {}?"
 msgstr ""
 
 #: src/dialogs.py:64 src/dialogs.py:81 src/dialogs.py:101
-#: src/preferences.py:316 src/preferences.py:346 src/window.py:621
+#: src/preferences.py:316 src/preferences.py:346 src/window.py:658
 msgid "Cancel"
 msgstr ""
 
@@ -617,7 +617,7 @@ msgid "Unfollow"
 msgstr ""
 
 #: src/dialogs.py:78 src/dialogs.py:82 src/discover_page.py:120
-#: src/window.py:675
+#: src/window.py:712
 msgid "Follow"
 msgstr ""
 
@@ -625,7 +625,7 @@ msgstr ""
 msgid "Enter the streamer username (separate multiple with commas):"
 msgstr ""
 
-#: src/dialogs.py:98 src/window.py:679
+#: src/dialogs.py:98 src/window.py:716
 msgid "Quick Play"
 msgstr ""
 
@@ -645,11 +645,11 @@ msgstr ""
 msgid "Following"
 msgstr ""
 
-#: src/discover_page.py:176 src/preferences.py:390 src/window.py:525
+#: src/discover_page.py:176 src/preferences.py:390 src/window.py:562
 msgid "Could not reach the Twitch API"
 msgstr ""
 
-#: src/discover_page.py:180 src/window.py:536
+#: src/discover_page.py:180 src/window.py:573
 #, python-brace-format
 msgid "'{}' is invalid"
 msgstr ""
@@ -659,7 +659,7 @@ msgstr ""
 msgid "Followed {}"
 msgstr ""
 
-#: src/discover_page.py:188 src/window.py:541
+#: src/discover_page.py:188 src/window.py:578
 #, python-brace-format
 msgid "Already following {}"
 msgstr ""
@@ -715,7 +715,7 @@ msgstr ""
 msgid "Languages"
 msgstr ""
 
-#: src/discover_page.py:597 src/window.py:680 src/window.ui:39
+#: src/discover_page.py:597 src/window.py:717 src/window.ui:39
 msgid "Discover"
 msgstr ""
 
@@ -1093,41 +1093,41 @@ msgstr ""
 msgid "No languages found"
 msgstr ""
 
-#: src/player.py:133 src/vod_page.py:410
+#: src/player.py:172 src/vod_page.py:410
 msgid "Connecting..."
 msgstr ""
 
-#: src/player.py:143 src/player.py:206
+#: src/player.py:182 src/player.py:248
 msgid "Stream playback failed"
 msgstr ""
 
-#: src/player.py:153 src/player.py:181
+#: src/player.py:192 src/player.py:223
 msgid "Error starting playback"
 msgstr ""
 
-#: src/player.py:191
+#: src/player.py:233
 msgid "Stream not available"
 msgstr ""
 
-#: src/player.py:196
+#: src/player.py:238
 msgid "Waiting for ads to finish..."
 msgstr ""
 
-#: src/player.py:216
+#: src/player.py:258
 #, python-brace-format
 msgid ""
 "Could not find {path} on your system.\n"
 "Check the path in Preferences → Player → Custom player executable."
 msgstr ""
 
-#: src/player.py:221
+#: src/player.py:263
 msgid ""
 "No custom player executable configured.\n"
 "Set the path to your player in Preferences → Player → Custom player "
 "executable."
 msgstr ""
 
-#: src/player.py:226
+#: src/player.py:268
 #, python-brace-format
 msgid ""
 "Could not find {player} on your system.\n"
@@ -1138,8 +1138,22 @@ msgid ""
 "• Fedora: sudo dnf install {player}"
 msgstr ""
 
-#: src/player.py:232
+#: src/player.py:274
 msgid "Missing Player"
+msgstr ""
+
+#: src/player.py:280
+msgid "Missing Streamlink"
+msgstr ""
+
+#: src/player.py:282
+msgid ""
+"Could not find Streamlink on your system.\n"
+"Install it with your package manager or with:\n"
+"\n"
+"  pip install streamlink\n"
+"\n"
+"The Flatpak build includes Streamlink automatically."
 msgstr ""
 
 #: src/preferences.py:44
@@ -1221,32 +1235,32 @@ msgstr ""
 msgid "Error saving file: {}"
 msgstr ""
 
-#: src/preferences.py:342 src/preferences.ui:200 src/window.py:617
+#: src/preferences.py:342 src/preferences.ui:200 src/window.py:654
 msgid "Import Backup"
 msgstr ""
 
-#: src/preferences.py:345 src/window.py:620
+#: src/preferences.py:345 src/window.py:657
 msgid "Import"
 msgstr ""
 
-#: src/preferences.py:357 src/window.py:632
+#: src/preferences.py:357 src/window.py:669
 msgid "Error importing file"
 msgstr ""
 
-#: src/preferences.py:366 src/window.py:641
+#: src/preferences.py:366 src/window.py:678
 #, python-brace-format
 msgid "Error importing file: {}"
 msgstr ""
 
-#: src/preferences.py:370 src/window.py:644
+#: src/preferences.py:370 src/window.py:681
 msgid "Invalid backup file"
 msgstr ""
 
-#: src/preferences.py:376 src/window.py:647
+#: src/preferences.py:376 src/window.py:684
 msgid "Backup restored"
 msgstr ""
 
-#: src/preferences.py:385 src/window.py:651
+#: src/preferences.py:385 src/window.py:688
 msgid "No streamer names found in file"
 msgstr ""
 
@@ -1269,7 +1283,7 @@ msgstr ""
 msgid "All streamers already followed"
 msgstr ""
 
-#: src/preferences.ui:7 src/window.py:669
+#: src/preferences.ui:7 src/window.py:706
 msgid "Preferences"
 msgstr ""
 
@@ -1474,11 +1488,11 @@ msgid "Pinned"
 msgstr ""
 
 #: src/streamer_list.py:229 src/streamer_list.py:240 src/streamer_list.py:403
-#: src/window.py:772
+#: src/window.py:809
 msgid "N/A"
 msgstr ""
 
-#: src/streamer_list.py:230 src/window.py:770
+#: src/streamer_list.py:230 src/window.py:807
 msgid "Unknown"
 msgstr ""
 
@@ -1533,7 +1547,7 @@ msgstr ""
 msgid "Twitch API is not configured."
 msgstr ""
 
-#: src/vod_page.py:228 src/window.py:327
+#: src/vod_page.py:228 src/window.py:364
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr ""
@@ -1562,95 +1576,100 @@ msgstr ""
 msgid "Refresh VODs"
 msgstr ""
 
-#: src/window.py:317
+#: src/window.py:271
+#, python-brace-format
+msgid "Media player set to {}"
+msgstr ""
+
+#: src/window.py:354
 msgid "API not available"
 msgstr ""
 
-#: src/window.py:346
+#: src/window.py:383
 msgid "Stream data refreshed"
 msgstr ""
 
-#: src/window.py:363
+#: src/window.py:400
 msgid "Connection Error"
 msgstr ""
 
-#: src/window.py:365
+#: src/window.py:402
 msgid "Could not fetch streamer data. Please check your internet connection."
 msgstr ""
 
-#: src/window.py:373
+#: src/window.py:410
 msgid "Authentication Error"
 msgstr ""
 
-#: src/window.py:375
+#: src/window.py:412
 msgid ""
 "API authentication failed (HTTP 401). Check your Twitch Client ID and Client "
 "Secret in config.py."
 msgstr ""
 
-#: src/window.py:381
+#: src/window.py:418
 msgid "API Rate Limit"
 msgstr ""
 
-#: src/window.py:383
+#: src/window.py:420
 msgid ""
 "API rate limit reached. Please wait a few minutes before refreshing again."
 msgstr ""
 
-#: src/window.py:389 src/window.py:396
+#: src/window.py:426 src/window.py:433
 msgid "API Error"
 msgstr ""
 
-#: src/window.py:390
+#: src/window.py:427
 #, python-brace-format
 msgid "HTTP error {} occurred while fetching streamer data."
 msgstr ""
 
-#: src/window.py:397
+#: src/window.py:434
 #, python-brace-format
 msgid "Failed to fetch streamer data: {}"
 msgstr ""
 
-#: src/window.py:531
+#: src/window.py:568
 #, python-brace-format
 msgid "Added {}"
 msgstr ""
 
-#: src/window.py:533
+#: src/window.py:570
 #, python-brace-format
 msgid "Added {} streamers"
 msgstr ""
 
-#: src/window.py:538
+#: src/window.py:575
 #, python-brace-format
 msgid "{} invalid names"
 msgstr ""
 
-#: src/window.py:543
+#: src/window.py:580
 msgid "Already following"
 msgstr ""
 
-#: src/window.py:668
+#: src/window.py:705
 msgid "Application"
 msgstr ""
 
-#: src/window.py:670
+#: src/window.py:707
 msgid "Show Shortcuts"
 msgstr ""
 
-#: src/window.py:671
+#: src/window.py:708
 msgid "Quit"
 msgstr ""
 
-#: src/window.py:674
+#: src/window.py:711
 msgid "Stream Management"
 msgstr ""
 
-#: src/window.py:677
+#: src/window.py:714
 msgid "Search Streamers"
 msgstr ""
 
-#: src/window.py:682 src/window.py:687 src/window.py:689
+#: src/window.py:719 src/window.py:724 src/window.py:726
 msgid "Refresh Streams"
 msgstr ""
 

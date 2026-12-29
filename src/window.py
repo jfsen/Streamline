@@ -51,7 +51,13 @@ from .discover_page import CategoryPage, DiscoverPage
 from .discover_service import DiscoverService
 from .image_cache import image_cache
 from .paths import APP_ID, cache_dir
-from .player import StreamPlayer
+from .player import (
+    MAIN_PLAYERS,
+    PLAYER_DISPLAY_NAMES,
+    StreamPlayer,
+    apply_detected_players,
+    detect_available_players,
+)
 from .preferences import (
     StreamlinePreferences,
     add_backup_import_filters,
@@ -240,7 +246,33 @@ class StreamlineWindow(Adw.ApplicationWindow):
             self.update_action_rows([], self.all_streamers, {})
         self._auto_refresher.start()
         self._run_cache_maintenance()
+        self._detect_media_player()
         return GLib.SOURCE_REMOVE
+
+    def _detect_media_player(self):
+        """Detect installed mpv/VLC and fall back if the selected one is missing."""
+        if self.settings.get_string("player-type") not in MAIN_PLAYERS:
+            return
+        run_in_background(
+            detect_available_players,
+            on_done=self._apply_detected_players,
+            on_error=lambda exc: logger.debug(
+                "Media player detection failed: %s", exc
+            ),
+            name="player-detect",
+        )
+
+    def _apply_detected_players(self, available):
+        selected = apply_detected_players(self.settings, available)
+        if selected is None:
+            return
+        logger.info("Selected installed media player: %s", selected)
+        self.show_toast(
+            _("Media player set to {}").format(
+                PLAYER_DISPLAY_NAMES.get(selected, selected)
+            ),
+            4,
+        )
 
     def _run_cache_maintenance(self):
         try:

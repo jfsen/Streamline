@@ -40,6 +40,9 @@ from .paths import IS_FLATPAK, STREAMLINK_CMD
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
 
+MAIN_PLAYERS = ("mpv", "vlc")
+PLAYER_DISPLAY_NAMES = {"mpv": "MPV", "vlc": "VLC"}
+
 
 def resolve_quality(settings) -> str:
     """Return the streamlink quality string from GSettings."""
@@ -67,6 +70,37 @@ def find_executable(name: str, is_flatpak: bool = IS_FLATPAK) -> str | None:
     return shutil.which(name)
 
 
+def detect_available_players(is_flatpak: bool = IS_FLATPAK) -> list[str]:
+    """Return installed main media players in preference order."""
+    return [
+        name
+        for name in MAIN_PLAYERS
+        if find_executable(name, is_flatpak=is_flatpak)
+    ]
+
+
+def choose_player(current: str, available: list[str]) -> str:
+    """Pick a usable player, preserving *current* when possible."""
+    if current in available:
+        return current
+    if current not in MAIN_PLAYERS:
+        return current
+    for candidate in MAIN_PLAYERS:
+        if candidate in available:
+            return candidate
+    return current
+
+
+def apply_detected_players(settings, available: list[str]) -> str | None:
+    """Switch to an installed player when the configured one is missing."""
+    current = settings.get_string("player-type")
+    selected = choose_player(current, available)
+    if selected == current:
+        return None
+    settings.set_string("player-type", selected)
+    return selected
+
+
 def find_player_executable(settings) -> str | None:
     """Return the path to the configured media player, or None."""
     player_type = settings.get_string("player-type")
@@ -76,6 +110,11 @@ def find_player_executable(settings) -> str | None:
             return None
         return find_executable(path)
     return find_executable(player_type)
+
+
+def find_streamlink() -> str | None:
+    """Return the Streamlink executable (bundled in Flatpak, PATH otherwise)."""
+    return shutil.which(STREAMLINK_CMD[0])
 
 
 def build_streamlink_command(
@@ -158,6 +197,9 @@ class StreamPlayer:
         if not player_cmd:
             GLib.idle_add(self._show_missing_deps_error)
             return
+        if find_streamlink() is None:
+            GLib.idle_add(self._show_missing_streamlink_error)
+            return
 
         cmd = build_streamlink_command(
             settings,
@@ -230,4 +272,17 @@ class StreamPlayer:
                 "• Fedora: sudo dnf install {player}"
             ).format(player=player)
         self.window.show_error_dialog(_("Missing Player"), message)
+        return GLib.SOURCE_REMOVE
+
+    def _show_missing_streamlink_error(self):
+        """Show error dialog when Streamlink is unavailable (main thread)."""
+        self.window.show_error_dialog(
+            _("Missing Streamlink"),
+            _(
+                "Could not find Streamlink on your system.\n"
+                "Install it with your package manager or with:\n\n"
+                "  pip install streamlink\n\n"
+                "The Flatpak build includes Streamlink automatically."
+            ),
+        )
         return GLib.SOURCE_REMOVE
