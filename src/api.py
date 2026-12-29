@@ -139,6 +139,13 @@ class TwitchAPI:
         for attempt in range(2):
             try:
                 response = requests.request(method, url, headers=headers, **kwargs)
+                logger.debug(
+                    "Twitch rate limit (%s %s): %s/%s remaining",
+                    method,
+                    url,
+                    response.headers.get("Ratelimit-Remaining", "?"),
+                    response.headers.get("Ratelimit-Limit", "?"),
+                )
                 response.raise_for_status()
                 return response
             except requests.exceptions.HTTPError as e:
