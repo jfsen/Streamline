@@ -11,3 +11,9 @@ install_data(
   symbolic_dir / ('@0@-symbolic.svg').format(application_id),
   install_dir: get_option('datadir') / 'icons' / symbolic_dir
 )
+
+actions_dir = 'hicolor' / 'scalable' / 'actions'
+install_data(
+  actions_dir / ('@0@-overlay-chat-symbolic.svg').format(application_id),
+  install_dir: get_option('datadir') / 'icons' / actions_dir
+)

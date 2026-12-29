@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 18:45+0100\n"
+"POT-Creation-Date: 2026-12-29 21:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -243,7 +243,7 @@ msgid ""
 msgstr ""
 
 #. Translators: Replace "translator-credits" with your name/username.
-#: src/app.py:97
+#: src/app.py:93
 msgid "translator-credits"
 msgstr ""
 
@@ -390,7 +390,7 @@ msgstr ""
 msgid "Prediction"
 msgstr ""
 
-#: src/chat/message_view.py:247
+#: src/chat/message_view.py:245
 #, python-brace-format
 msgid "{tenure}-month {display_name}"
 msgstr ""
@@ -612,7 +612,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: src/dialogs.py:65 src/streamer_menu.py:132
+#: src/dialogs.py:65 src/streamer_menu.py:134
 msgid "Unfollow"
 msgstr ""
 
@@ -677,7 +677,7 @@ msgstr ""
 msgid "Open chat"
 msgstr ""
 
-#: src/discover_page.py:220 src/streamer_menu.py:88
+#: src/discover_page.py:220 src/streamer_menu.py:90
 msgid "Show VODs"
 msgstr ""
 
@@ -1329,7 +1329,7 @@ msgstr ""
 msgid "How often to check for live streams"
 msgstr ""
 
-#: src/preferences.ui:122 src/streamer_menu.py:94
+#: src/preferences.ui:122 src/streamer_menu.py:96
 msgid "Notifications"
 msgstr ""
 
@@ -1500,15 +1500,15 @@ msgstr ""
 msgid "Open in detached window"
 msgstr ""
 
-#: src/streamer_menu.py:73
-msgid "Open as floating overlay"
+#: src/streamer_menu.py:75
+msgid "Open as transparent overlay"
 msgstr ""
 
-#: src/streamer_menu.py:116 src/streamer_menu.py:156
+#: src/streamer_menu.py:118 src/streamer_menu.py:158
 msgid "Pin to Top"
 msgstr ""
 
-#: src/streamer_menu.py:156
+#: src/streamer_menu.py:158
 msgid "Unpin from Top"
 msgstr ""
 

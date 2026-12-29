@@ -51,10 +51,6 @@ class StreamlineApplication(Adw.Application):
         logger.info("Streamline %s starting", self._version)
 
         display = Gdk.Display.get_default()
-        if display is not None:
-            Gtk.IconTheme.get_for_display(display).add_resource_path(
-                "/org/jfsen/Streamline/icons"
-            )
         ensure_app_css(display)
 
         self.create_action("quit", lambda *_: self.quit(), ["<primary>q"])

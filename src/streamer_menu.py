@@ -66,11 +66,13 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
     )
     chat_box.append(detach_btn)
 
-    overlay_btn = Gtk.Button.new_from_icon_name("big-rectangle-in-focus-symbolic")
+    overlay_btn = Gtk.Button.new_from_icon_name(
+        "org.jfsen.Streamline-overlay-chat-symbolic"
+    )
     overlay_btn.add_css_class("flat")
     overlay_btn.add_css_class("detach-button")
     overlay_btn.set_valign(Gtk.Align.CENTER)
-    overlay_btn.set_tooltip_text(_("Open as floating overlay"))
+    overlay_btn.set_tooltip_text(_("Open as transparent overlay"))
     overlay_btn.connect(
         "clicked", _activate(lambda: window.show_chat_overlay(streamer))
     )
