@@ -829,7 +829,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         if self.twitch is not None:
             self.twitch.clear_caches()
         self.discover_service.clear_memory()
-        clear_directory(cache_dir(), keep={"streamline.log"})
+        clear_directory(cache_dir())
         image_cache.clear_memory()
         logger.info("Caches cleared")
 

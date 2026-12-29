@@ -42,12 +42,25 @@ STREAMLINK_CMD = ["streamlink"]
 
 
 def cache_dir() -> Path:
-    """Root directory for all Streamline caches and logs."""
-    return Path(GLib.get_user_cache_dir()) / "Streamline"
+    """Root directory for Streamline caches.
+
+    Flatpak already scopes ``XDG_CACHE_HOME`` to the app, so use it
+    directly there; otherwise follow the app-ID directory convention.
+    """
+    base = Path(GLib.get_user_cache_dir())
+    return base if IS_FLATPAK else base / APP_ID
+
+
+def state_dir() -> Path:
+    """Directory for persistent Streamline state such as logs."""
+    if IS_FLATPAK:
+        # Flatpak does not guarantee a sandbox-scoped XDG_STATE_HOME.
+        return Path(GLib.get_user_data_dir()) / "state"
+    return Path(GLib.get_user_state_dir()) / APP_ID
 
 
 def log_file() -> Path:
-    return cache_dir() / "streamline.log"
+    return state_dir() / "streamline.log"
 
 
 def token_cache_path() -> Path:

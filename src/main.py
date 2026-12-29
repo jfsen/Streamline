@@ -58,7 +58,7 @@ def _configure_logging(debug):
 def _setup_file_logging():
     """Install a rotating file handler capturing every run to disk.
 
-    The log lives under the XDG cache directory, capped at ~1 MiB, at
+    The log lives under the XDG state directory, capped at ~1 MiB, at
     DEBUG level regardless of the console level.  Idempotent.
     """
     global _file_handler_installed
