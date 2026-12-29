@@ -111,6 +111,8 @@ class AutoRefresher:
         if w is None or not w.twitch:
             self._timer_id = None
             return GLib.SOURCE_REMOVE
+        if not w.all_streamers:
+            return GLib.SOURCE_CONTINUE
         _, seconds_until_refresh = w.twitch.get_cached_streams()
         if seconds_until_refresh > 0:
             return GLib.SOURCE_CONTINUE

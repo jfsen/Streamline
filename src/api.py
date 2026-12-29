@@ -253,6 +253,8 @@ class TwitchAPI:
         """
         with self._fetch_lock:
             usernames = list(usernames)
+            if not usernames:
+                return [], [], {}
             cached_data, seconds_until_refresh = self._streams.get()
             if cached_data is not None and seconds_until_refresh > 0:
                 logger.debug(

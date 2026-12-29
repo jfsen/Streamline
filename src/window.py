@@ -258,7 +258,8 @@ class StreamlineWindow(Adw.ApplicationWindow):
         else:
             self.update_action_rows([], self.all_streamers, {})
 
-        self._background_fetch_streams()
+        if self.all_streamers:
+            self._background_fetch_streams()
 
     # ── Fetching ─────────────────────────────────────────────
 
@@ -267,6 +268,8 @@ class StreamlineWindow(Adw.ApplicationWindow):
         if api is None:
             return
         streamers = self.all_streamers
+        if not streamers:
+            return
         run_in_background(
             lambda: api.get_streams(streamers),
             on_done=self._on_streams_fetched,

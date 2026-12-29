@@ -118,11 +118,12 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         )
 
         # ── Combo rows — widget ↔ GSettings (manual two-way sync) ──
-        for key, row, keys in (
+        self._combo_rows = (
             ("player-type", self.player_row, PLAYER_KEYS),
             ("stream-quality", self.quality_row, QUALITY_KEYS),
             ("theme", self.theme_row, THEME_KEYS),
-        ):
+        )
+        for key, row, keys in self._combo_rows:
             row.connect(
                 "notify::selected",
                 self._on_combo_changed,
@@ -130,10 +131,6 @@ class StreamlinePreferences(Adw.PreferencesDialog):
                 key,
                 keys,
             )
-            try:
-                row.set_selected(keys.index(settings.get_string(key)))
-            except ValueError:
-                row.set_selected(0)
 
         # ── Entry bindings (string ↔ string, direct match) ──
         for key, row in (
@@ -174,20 +171,21 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             self._on_interval_changed,
             settings,
         )
-        try:
-            idx = AUTO_REFRESH_INTERVAL_CHOICES_SECONDS.index(
-                settings.get_int("auto-refresh-interval")
-            )
-        except ValueError:
-            idx = len(AUTO_REFRESH_INTERVAL_CHOICES_SECONDS) - 1
-        self.auto_refresh_interval_row.set_selected(idx)
 
-        # ── Conditional visibility ──
-        for key in ("player-type", "stream-quality", "auto-refresh"):
+        # ── Keep controls in sync with external changes (e.g. restore) ──
+        for key in (
+            "player-type",
+            "stream-quality",
+            "theme",
+            "auto-refresh",
+            "auto-refresh-interval",
+        ):
             self._settings_handlers.append(
-                settings.connect(f"changed::{key}", self._sync_visibility)
+                settings.connect(
+                    f"changed::{key}", self._sync_controls_from_settings
+                )
             )
-        self._sync_visibility(settings, None)
+        self._sync_controls_from_settings()
 
         # ── Export / Import / Cache ──
         self.export_button.connect("clicked", self._on_export_clicked)
@@ -216,6 +214,28 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         self._settings = None
 
     # ── Visibility helpers ───────────────────────────────────
+
+    def _sync_controls_from_settings(self, *_args):
+        """Reload combo controls and visibility from GSettings."""
+        settings = self._settings
+        if settings is None:
+            return
+        for key, row, keys in self._combo_rows:
+            try:
+                idx = keys.index(settings.get_string(key))
+            except ValueError:
+                idx = 0
+            if row.get_selected() != idx:
+                row.set_selected(idx)
+        try:
+            interval_idx = AUTO_REFRESH_INTERVAL_CHOICES_SECONDS.index(
+                settings.get_int("auto-refresh-interval")
+            )
+        except ValueError:
+            interval_idx = len(AUTO_REFRESH_INTERVAL_CHOICES_SECONDS) - 1
+        if self.auto_refresh_interval_row.get_selected() != interval_idx:
+            self.auto_refresh_interval_row.set_selected(interval_idx)
+        self._sync_visibility(settings, None)
 
     @staticmethod
     def _on_combo_changed(row, _pspec, settings, key, keys):
@@ -350,6 +370,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
 
             if is_backup and self._settings is not None:
                 apply_backup_settings(self._settings, values)
+                self._sync_controls_from_settings()
                 self._toast(_("Backup restored"))
 
             if names:
