@@ -168,7 +168,7 @@ class AutoRefresher:
         else:
             new_online = []
         new_online = filter_notifiable(w.settings, new_online)
-        w.update_action_rows(online, offline, info)
+        w.update_action_rows(online, info)
         w.has_stream_data = True
         w.start_avatar_downloads(online, offline)
         if new_online:

@@ -241,7 +241,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
         self._init_twitch_api()
         if not self.twitch:
-            self.update_action_rows([], self.all_streamers, {})
+            self.update_action_rows([], {})
         self._auto_refresher.start()
         self._run_cache_maintenance()
         self._detect_media_player()
@@ -302,11 +302,10 @@ class StreamlineWindow(Adw.ApplicationWindow):
             self.has_stream_data = True
             self.update_action_rows(
                 list(cached_data["online"].keys()),
-                cached_data["offline"],
                 cached_data["online"],
             )
         else:
-            self.update_action_rows([], self.all_streamers, {})
+            self.update_action_rows([], {})
 
         if self.all_streamers:
             self._background_fetch_streams()
@@ -330,7 +329,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
     def _on_streams_fetched(self, result):
         online, offline, info = result
         self.has_stream_data = True
-        self.update_action_rows(online, offline, info)
+        self.update_action_rows(online, info)
         self.start_avatar_downloads(online, offline)
 
     def _on_initial_fetch_error(self, exc: BaseException):
@@ -381,7 +380,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self.has_stream_data = True
         self.show_toast(_("Stream data refreshed"))
         online, offline, info = result
-        self.update_action_rows(online, offline, info)
+        self.update_action_rows(online, info)
         self.start_avatar_downloads(online, offline)
 
     def _on_refresh_error(self, exc: BaseException):
@@ -409,7 +408,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
                     _("Authentication Error"),
                     _(
                         "API authentication failed (HTTP 401). "
-                        "Check your Twitch Client ID and Client Secret in config.py."
+                        "Check your Twitch Client ID and Client Secret in credentials.py."
                     ),
                 )
             elif status == 429:
@@ -435,12 +434,13 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     # ── Row management ───────────────────────────────────────
 
-    def update_action_rows(self, online_streamers, offline_streamers, streamer_info):
+    def update_action_rows(self, online_streamers, streamer_info):
         """Update the online and offline streamer lists.
 
         Reconciles the fetched data against the current follow list so a
         streamer added/removed while a fetch was in flight is never
-        dropped from the view.
+        dropped from the view.  The offline list is derived from the
+        current follow list minus the online list.
         """
         current = self.all_streamers
         current_lower = {s.lower(): s for s in current}
@@ -812,7 +812,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
             if s.lower() != matched.lower()
         }
         info_map[matched] = row_info
-        self.update_action_rows(online, [], info_map)
+        self.update_action_rows(online, info_map)
         self.start_avatar_downloads([matched], [])
         if self.twitch is not None:
             self.twitch.remember_live_stream(matched, row_info)
