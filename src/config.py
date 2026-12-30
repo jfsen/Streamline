@@ -110,6 +110,7 @@ CLIP_CACHE_TTL_SECONDS = 3600  # 1 hour
 CLIP_REFRESH_COOLDOWN_SECONDS = 60
 CLIP_TIME_FILTERS = (
     ("all", None),
+    ("24h", 1),
     ("7d", 7),
     ("30d", 30),
     ("90d", 90),

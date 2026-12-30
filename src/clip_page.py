@@ -45,6 +45,7 @@ logger = logging.getLogger(__name__)
 
 _TIME_RANGE_LABELS = {
     "all": _("All time"),
+    "24h": _("Last 24 hours"),
     "7d": _("Last 7 days"),
     "30d": _("Last 30 days"),
     "90d": _("Last 90 days"),

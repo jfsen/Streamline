@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 02:54+0100\n"
+"POT-Creation-Date: 2026-12-30 05:04+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -631,79 +631,83 @@ msgid "All time"
 msgstr "Gesamte Zeit"
 
 #: src/clip_page.py:48
+msgid "Last 24 hours"
+msgstr "Letzte 24 Stunden"
+
+#: src/clip_page.py:49
 msgid "Last 7 days"
 msgstr "Letzte 7 Tage"
 
-#: src/clip_page.py:49
+#: src/clip_page.py:50
 msgid "Last 30 days"
 msgstr "Letzte 30 Tage"
 
-#: src/clip_page.py:50
+#: src/clip_page.py:51
 msgid "Last 90 days"
 msgstr "Letzte 90 Tage"
 
-#: src/clip_page.py:68
+#: src/clip_page.py:69
 #, python-brace-format
 msgid "{}'s Clips"
 msgstr "Clips von {}"
 
-#: src/clip_page.py:160
+#: src/clip_page.py:161
 msgid "Loading clips…"
 msgstr "Lade Clips…"
 
-#: src/clip_page.py:201 src/clip_page.py:243 src/clip_page.py:249
+#: src/clip_page.py:202 src/clip_page.py:244 src/clip_page.py:250
 msgid "Error Loading Clips"
 msgstr "Fehler beim Laden der Clips"
 
-#: src/clip_page.py:202 src/vod_page.py:179
+#: src/clip_page.py:203 src/vod_page.py:179
 msgid "Twitch API is not configured."
 msgstr "Die Twitch-API ist nicht konfiguriert."
 
-#: src/clip_page.py:244 src/discover_page.py:96 src/vod_page.py:210
+#: src/clip_page.py:245 src/discover_page.py:96 src/vod_page.py:210
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 "Keine Internetverbindung. Überprüfe dein Netzwerk und versuche es erneut."
 
-#: src/clip_page.py:263 src/vod_page.py:229 src/window.py:363
+#: src/clip_page.py:264 src/vod_page.py:229 src/window.py:363
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr "Bitte warte {} s vor dem Aktualisieren"
 
-#: src/clip_page.py:278
+#: src/clip_page.py:279
 #, python-brace-format
 msgid "{} views"
 msgstr "{} Aufrufe"
 
-#: src/clip_page.py:285
+#: src/clip_page.py:286
 msgid "Play clip"
 msgstr "Clip abspielen"
 
-#: src/clip_page.py:291
+#: src/clip_page.py:292
 msgid "Open clip in browser"
 msgstr "Clip im Browser öffnen"
 
-#: src/clip_page.py:315
+#: src/clip_page.py:316
 msgid "Untitled clip"
 msgstr "Unbenannter Clip"
 
-#: src/clip_page.py:360
+#: src/clip_page.py:361
 msgid "No clips found"
 msgstr "Keine Clips gefunden"
 
-#: src/clip_page.py:361
+#: src/clip_page.py:362
 msgid "This channel has no clips available"
 msgstr "Dieser Kanal hat keine Clips verfügbar"
 
-#: src/clip_page.py:400 src/discover_page.py:714 src/discover_page.py:1297
+#: src/clip_page.py:401 src/discover_page.py:714 src/discover_page.py:1297
 #: src/vod_page.py:391
 msgid "Show more…"
 msgstr "Mehr anzeigen…"
 
-#: src/clip_page.py:467
+#: src/clip_page.py:468
 msgid "Time range"
 msgstr "Zeitraum"
 
-#: src/clip_page.py:488 src/player.py:176 src/vod_page.py:411
+#: src/clip_page.py:489 src/player.py:176 src/vod_page.py:411
 msgid "Connecting..."
 msgstr "Verbinden …"
 
