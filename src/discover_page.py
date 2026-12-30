@@ -431,9 +431,12 @@ class _DiscoverBasePage(Adw.NavigationPage):
         if self._settings is None:
             return ()
         return tuple(
-            str(code).strip().lower()
-            for code in self._settings.get_strv("discover-languages")
-            if str(code).strip()
+            code
+            for code in (
+                str(raw).strip().lower()
+                for raw in self._settings.get_strv("discover-languages")
+            )
+            if code in LANGUAGE_NAMES
         )
 
     def _language_tooltip(self) -> str:

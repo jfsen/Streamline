@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 12:41+0100\n"
+"POT-Creation-Date: 2026-12-30 20:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -643,7 +643,7 @@ msgstr ""
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 
-#: src/clip_page.py:264 src/vod_page.py:229 src/window.py:363
+#: src/clip_page.py:264 src/vod_page.py:229 src/window.py:362
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr ""
@@ -673,7 +673,7 @@ msgstr ""
 msgid "This channel has no clips available"
 msgstr ""
 
-#: src/clip_page.py:401 src/discover_page.py:714 src/discover_page.py:1297
+#: src/clip_page.py:401 src/discover_page.py:717 src/discover_page.py:1300
 #: src/vod_page.py:391
 msgid "Show more…"
 msgstr ""
@@ -806,133 +806,132 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
-#: src/discover_page.py:442
+#: src/discover_page.py:445
 #, python-brace-format
 msgid "Languages: {}"
 msgstr ""
 
-#: src/discover_page.py:443 src/language_dialog.py:92
-#: src/language_dialog.py:102
+#: src/discover_page.py:446 src/language_dialog.py:85 src/language_dialog.py:95
 msgid "Languages"
 msgstr ""
 
-#: src/discover_page.py:597 src/window.py:710 src/window.ui:39
+#: src/discover_page.py:600 src/window.py:710 src/window.ui:39
 msgid "Discover"
 msgstr ""
 
-#: src/discover_page.py:608
+#: src/discover_page.py:611
 msgid "Search Twitch channels"
 msgstr ""
 
-#: src/discover_page.py:637 src/discover_page.py:817 src/discover_page.py:1161
+#: src/discover_page.py:640 src/discover_page.py:820 src/discover_page.py:1164
 msgid "Twitch API is not configured"
 msgstr ""
 
-#: src/discover_page.py:638
+#: src/discover_page.py:641
 msgid "Add your Twitch credentials to browse categories."
 msgstr ""
 
-#: src/discover_page.py:648 src/discover_page.py:797
+#: src/discover_page.py:651 src/discover_page.py:800
 msgid "Loading top categories…"
 msgstr ""
 
-#: src/discover_page.py:676
+#: src/discover_page.py:679
 msgid "Could not load categories"
 msgstr ""
 
-#: src/discover_page.py:677
+#: src/discover_page.py:680
 msgid "Failed to load categories."
 msgstr ""
 
-#: src/discover_page.py:741
+#: src/discover_page.py:744
 msgid "Top Categories"
 msgstr ""
 
-#: src/discover_page.py:746
+#: src/discover_page.py:749
 msgid "No categories found"
 msgstr ""
 
-#: src/discover_page.py:818
+#: src/discover_page.py:821
 msgid "Add your Twitch credentials to search channels."
 msgstr ""
 
-#: src/discover_page.py:882
+#: src/discover_page.py:885
 msgid "Searching channels…"
 msgstr ""
 
-#: src/discover_page.py:935
+#: src/discover_page.py:938
 msgid "Could not load more results"
 msgstr ""
 
-#: src/discover_page.py:939
+#: src/discover_page.py:942
 msgid "Search failed"
 msgstr ""
 
-#: src/discover_page.py:940
+#: src/discover_page.py:943
 msgid "Failed to search channels."
 msgstr ""
 
-#: src/discover_page.py:1013 src/discover_page.py:1313
+#: src/discover_page.py:1016 src/discover_page.py:1316
 msgid "Loading more…"
 msgstr ""
 
-#: src/discover_page.py:1016
+#: src/discover_page.py:1019
 msgid "Show more results"
 msgstr ""
 
-#: src/discover_page.py:1076
+#: src/discover_page.py:1079
 msgid "Channels"
 msgstr ""
 
-#: src/discover_page.py:1078
+#: src/discover_page.py:1081
 msgid "Try a different search"
 msgstr ""
 
-#: src/discover_page.py:1080
+#: src/discover_page.py:1083
 msgid "Try a different search or language"
 msgstr ""
 
-#: src/discover_page.py:1084
+#: src/discover_page.py:1087
 msgid "No channels found"
 msgstr ""
 
-#: src/discover_page.py:1094 src/streamer_list.py:122
+#: src/discover_page.py:1097 src/streamer_list.py:122
 msgid "Online"
 msgstr ""
 
-#: src/discover_page.py:1095 src/streamer_list.py:136
+#: src/discover_page.py:1098 src/streamer_list.py:136
 msgid "Offline"
 msgstr ""
 
-#: src/discover_page.py:1118
+#: src/discover_page.py:1121
 msgid "Refresh streams"
 msgstr ""
 
-#: src/discover_page.py:1162
+#: src/discover_page.py:1165
 msgid "Add your Twitch credentials to browse live streams."
 msgstr ""
 
-#: src/discover_page.py:1184
+#: src/discover_page.py:1187
 msgid "Loading streams…"
 msgstr ""
 
-#: src/discover_page.py:1220
+#: src/discover_page.py:1223
 msgid "No live streams"
 msgstr ""
 
-#: src/discover_page.py:1221
+#: src/discover_page.py:1224
 msgid "This category has no live streams right now."
 msgstr ""
 
-#: src/discover_page.py:1256
+#: src/discover_page.py:1259
 msgid "Could not load streams"
 msgstr ""
 
-#: src/discover_page.py:1257
+#: src/discover_page.py:1260
 msgid "Failed to load live streams."
 msgstr ""
 
-#: src/discover_page.py:1263
+#: src/discover_page.py:1266
 msgid "Could not load more streams"
 msgstr ""
 
@@ -1037,31 +1036,31 @@ msgid "Bulgarian"
 msgstr ""
 
 #: src/language_dialog.py:35
-msgid "Czech"
+msgid "Catalan"
 msgstr ""
 
 #: src/language_dialog.py:36
-msgid "Danish"
+msgid "Czech"
 msgstr ""
 
 #: src/language_dialog.py:37
-msgid "German"
+msgid "Danish"
 msgstr ""
 
 #: src/language_dialog.py:38
-msgid "Greek"
+msgid "German"
 msgstr ""
 
 #: src/language_dialog.py:39
-msgid "English"
+msgid "Greek"
 msgstr ""
 
 #: src/language_dialog.py:40
-msgid "Spanish"
+msgid "English"
 msgstr ""
 
 #: src/language_dialog.py:41
-msgid "Estonian"
+msgid "Spanish"
 msgstr ""
 
 #: src/language_dialog.py:42
@@ -1073,120 +1072,92 @@ msgid "French"
 msgstr ""
 
 #: src/language_dialog.py:44
-msgid "Hebrew"
-msgstr ""
-
-#: src/language_dialog.py:45
 msgid "Hindi"
 msgstr ""
 
-#: src/language_dialog.py:46
-msgid "Croatian"
-msgstr ""
-
-#: src/language_dialog.py:47
+#: src/language_dialog.py:45
 msgid "Hungarian"
 msgstr ""
 
-#: src/language_dialog.py:48
+#: src/language_dialog.py:46
 msgid "Indonesian"
 msgstr ""
 
-#: src/language_dialog.py:49
+#: src/language_dialog.py:47
 msgid "Italian"
 msgstr ""
 
-#: src/language_dialog.py:50
+#: src/language_dialog.py:48
 msgid "Japanese"
 msgstr ""
 
-#: src/language_dialog.py:51
+#: src/language_dialog.py:49
 msgid "Korean"
 msgstr ""
 
-#: src/language_dialog.py:52
-msgid "Lithuanian"
-msgstr ""
-
-#: src/language_dialog.py:53
-msgid "Latvian"
-msgstr ""
-
-#: src/language_dialog.py:54
-msgid "Malay"
-msgstr ""
-
-#: src/language_dialog.py:55
+#: src/language_dialog.py:50
 msgid "Dutch"
 msgstr ""
 
-#: src/language_dialog.py:56
+#: src/language_dialog.py:51
 msgid "Norwegian"
 msgstr ""
 
-#: src/language_dialog.py:57
+#: src/language_dialog.py:52
 msgid "Polish"
 msgstr ""
 
-#: src/language_dialog.py:58
+#: src/language_dialog.py:53
 msgid "Portuguese"
 msgstr ""
 
-#: src/language_dialog.py:59
+#: src/language_dialog.py:54
 msgid "Romanian"
 msgstr ""
 
-#: src/language_dialog.py:60
+#: src/language_dialog.py:55
 msgid "Russian"
 msgstr ""
 
-#: src/language_dialog.py:61
+#: src/language_dialog.py:56
 msgid "Slovak"
 msgstr ""
 
-#: src/language_dialog.py:62
-msgid "Slovenian"
-msgstr ""
-
-#: src/language_dialog.py:63
-msgid "Serbian"
-msgstr ""
-
-#: src/language_dialog.py:64
+#: src/language_dialog.py:57
 msgid "Swedish"
 msgstr ""
 
-#: src/language_dialog.py:65
+#: src/language_dialog.py:58
 msgid "Thai"
 msgstr ""
 
-#: src/language_dialog.py:66
+#: src/language_dialog.py:59
+msgid "Filipino"
+msgstr ""
+
+#: src/language_dialog.py:60
 msgid "Turkish"
 msgstr ""
 
-#: src/language_dialog.py:67
+#: src/language_dialog.py:61
 msgid "Ukrainian"
 msgstr ""
 
-#: src/language_dialog.py:68
-msgid "Vietnamese"
-msgstr ""
-
-#: src/language_dialog.py:69
+#: src/language_dialog.py:62
 msgid "Chinese"
 msgstr ""
 
-#: src/language_dialog.py:109
+#: src/language_dialog.py:102
 msgid ""
 "Select languages to filter Discover. Leave none selected to show all "
 "languages."
 msgstr ""
 
-#: src/language_dialog.py:123
+#: src/language_dialog.py:116
 msgid "Search languages"
 msgstr ""
 
-#: src/language_dialog.py:170
+#: src/language_dialog.py:165
 msgid "No languages found"
 msgstr ""
 
@@ -1661,51 +1632,51 @@ msgstr ""
 msgid "Media player set to {}"
 msgstr ""
 
-#: src/window.py:353
+#: src/window.py:352
 msgid "API not available"
 msgstr ""
 
-#: src/window.py:382
+#: src/window.py:381
 msgid "Stream data refreshed"
 msgstr ""
 
-#: src/window.py:399
+#: src/window.py:398
 msgid "Connection Error"
 msgstr ""
 
-#: src/window.py:401
+#: src/window.py:400
 msgid "Could not fetch streamer data. Please check your internet connection."
 msgstr ""
 
-#: src/window.py:409
+#: src/window.py:408
 msgid "Authentication Error"
 msgstr ""
 
-#: src/window.py:411
+#: src/window.py:410
 msgid ""
 "API authentication failed (HTTP 401). Check your Twitch Client ID and Client "
-"Secret in config.py."
+"Secret in credentials.py."
 msgstr ""
 
-#: src/window.py:417
+#: src/window.py:416
 msgid "API Rate Limit"
 msgstr ""
 
-#: src/window.py:419
+#: src/window.py:418
 msgid ""
 "API rate limit reached. Please wait a few minutes before refreshing again."
 msgstr ""
 
-#: src/window.py:425 src/window.py:432
+#: src/window.py:424 src/window.py:431
 msgid "API Error"
 msgstr ""
 
-#: src/window.py:426
+#: src/window.py:425
 #, python-brace-format
 msgid "HTTP error {} occurred while fetching streamer data."
 msgstr ""
 
-#: src/window.py:433
+#: src/window.py:432
 #, python-brace-format
 msgid "Failed to fetch streamer data: {}"
 msgstr ""
