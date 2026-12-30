@@ -150,8 +150,10 @@ class LanguageSelectionDialog(Adw.Dialog):
         self._render_list()
 
     @staticmethod
-    def _sort_key(entry: tuple[str, str, str]) -> str:
-        return entry[2].casefold()
+    def _sort_key(entry: tuple[str, str, str]) -> tuple[str, str]:
+        # Sort by the localized (system-language) name so the list order is
+        # stable for users regardless of each language's native spelling.
+        return entry[1].casefold(), entry[2].casefold()
 
     def _render_list(self) -> None:
         while child := self._list_box.get_first_child():
