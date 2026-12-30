@@ -148,6 +148,10 @@ list.streamer-list:not(.boxed-list) > row > .card {
         background-color 200ms ease;
 }
 
+.card.compact-stream-card {
+    padding: 8px 8px 8px 10px;
+}
+
 list.streamer-list:not(.boxed-list) > row:hover > .card {
     box-shadow:
         0 2px 4px alpha(black, 0.1),

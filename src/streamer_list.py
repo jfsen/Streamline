@@ -184,7 +184,7 @@ class StreamerRowManager:
     def _signature(self, streamer: str, info: dict, role: str) -> tuple:
         show_avatars = bool(self.window.show_profile_pictures)
         display_name = self._display_name(streamer)
-        if role == "offline":
+        if role in ("offline", "offline-card"):
             return (role, display_name, show_avatars)
         info_key = tuple(str(info.get(key, "")) for key in _INFO_FIELDS)
         if role == "online-card":
@@ -197,8 +197,10 @@ class StreamerRowManager:
             )
         return (role, display_name, show_avatars, info_key)
 
-    def _role_for(self, streamer: str, info: dict) -> str:
+    def _role_for(self, streamer: str, info: dict, *, pinned: bool = False) -> str:
         if not info:
+            if pinned and self.window.show_stream_thumbnails:
+                return "offline-card"
             return "offline"
         return "online-card" if self.window.show_stream_thumbnails else "online-row"
 
@@ -207,6 +209,8 @@ class StreamerRowManager:
         signature = self._signature(streamer, info, role)
         if role == "online-card":
             entry = self._build_stream_card(streamer, info, role, signature)
+        elif role == "offline-card":
+            entry = self._build_compact_card(streamer, role, signature)
         else:
             entry = self._build_action_row(streamer, info, role, signature)
         if role == "online-card":
@@ -354,11 +358,61 @@ class StreamerRowManager:
         menu_button.set_popover(build_menu_popover(self.window, streamer))
         return menu_button
 
+    # ── Compact pinned cards ─────────────────────────────────
+
+    def _build_compact_card(
+        self, streamer: str, role: str, signature: tuple
+    ) -> _RowEntry:
+        """Offline pinned entry: a compact action row in a floating card."""
+        card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        card.add_css_class("card")
+        card.add_css_class("compact-stream-card")
+
+        display_name = self._display_name(streamer)
+        show_avatars = bool(self.window.show_profile_pictures)
+        entry = _RowEntry(
+            streamer=streamer,
+            role=role,
+            widget=card,
+            list_child=Gtk.ListBoxRow(),
+            signature=signature,
+            is_online=False,
+        )
+        entry.list_child.set_child(card)
+
+        if show_avatars:
+            avatar_button, overlay, had_avatar = self._build_avatar_play_button(
+                streamer,
+                display_name,
+                False,
+                ROW_AVATAR_SIZE,
+                play_icon_on_avatar=False,
+            )
+            card.append(avatar_button)
+            entry.avatar_overlay = overlay
+            entry.avatar_pixel_size = ROW_AVATAR_SIZE
+            entry.avatar_has_play_icon = False
+            entry.avatar_applied = had_avatar
+        else:
+            card.append(
+                self._build_plain_play_button(streamer, display_name, False)
+            )
+
+        name_block = self._build_card_name_block(
+            streamer, display_name, "", "", is_online=False
+        )
+        name_block.set_hexpand(True)
+        card.append(name_block)
+        card.append(self._make_browser_button(streamer))
+        card.append(self._make_menu_button(streamer))
+        return entry
+
     # ── Stream cards ─────────────────────────────────────────
 
     def _build_stream_card(
         self, streamer: str, info: dict, role: str, signature: tuple
     ) -> _RowEntry:
+        is_online = role == "online-card"
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         card.add_css_class("card")
 
@@ -410,7 +464,7 @@ class StreamerRowManager:
             widget=card,
             list_child=Gtk.ListBoxRow(),
             signature=signature,
-            is_online=True,
+            is_online=is_online,
             thumbnail_stack=stack,
         )
         entry.list_child.set_child(card)
@@ -420,48 +474,56 @@ class StreamerRowManager:
             avatar_button, overlay, had_avatar = self._build_avatar_play_button(
                 streamer,
                 display_name,
-                True,
+                is_online,
                 CARD_AVATAR_SIZE,
-                play_icon_on_avatar=True,
+                play_icon_on_avatar=is_online,
                 valign=Gtk.Align.START,
             )
             top_row.append(avatar_button)
             top_row.append(
-                self._build_card_name_block(streamer, display_name, game, viewers)
+                self._build_card_name_block(
+                    streamer, display_name, game, viewers, is_online=is_online
+                )
             )
             text_box.append(top_row)
             entry.avatar_overlay = overlay
             entry.avatar_pixel_size = CARD_AVATAR_SIZE
-            entry.avatar_has_play_icon = True
+            entry.avatar_has_play_icon = is_online
             entry.avatar_applied = had_avatar
         else:
             text_box.append(
-                self._build_card_name_block(streamer, display_name, game, viewers)
+                self._build_card_name_block(
+                    streamer, display_name, game, viewers, is_online=is_online
+                )
             )
 
-        raw_title = info.get("title", _("No title"))
-        title = unescape(raw_title)
-        title_label = Gtk.Label(
-            label=title,
-            xalign=0,
-            wrap=True,
-            wrap_mode=Pango.WrapMode.WORD,
-            max_width_chars=40,
-            ellipsize=Pango.EllipsizeMode.END,
-            lines=2,
-        )
-        title_label.set_tooltip_text(title)
-        text_box.append(title_label)
+        if is_online:
+            raw_title = info.get("title", _("No title"))
+            title = unescape(raw_title)
+            title_label = Gtk.Label(
+                label=title,
+                xalign=0,
+                wrap=True,
+                wrap_mode=Pango.WrapMode.WORD,
+                max_width_chars=40,
+                ellipsize=Pango.EllipsizeMode.END,
+                lines=2,
+            )
+            title_label.set_tooltip_text(title)
+            text_box.append(title_label)
 
         # ── Bottom row: uptime + action buttons ────────────
         bottom_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         bottom_row.set_margin_top(4)
 
-        started_at = info.get("started_at")
-        if started_at and self.window.twitch is not None:
-            uptime = calculate_uptime(started_at)
+        if is_online:
+            started_at = info.get("started_at")
+            if started_at and self.window.twitch is not None:
+                uptime = calculate_uptime(started_at)
+            else:
+                uptime = info.get("uptime", "")
         else:
-            uptime = info.get("uptime", "")
+            uptime = ""
 
         uptime_label = Gtk.Label(label=uptime, xalign=0, hexpand=True)
         uptime_label.add_css_class("dim-label")
@@ -470,7 +532,7 @@ class StreamerRowManager:
 
         if not show_avatars:
             bottom_row.append(
-                self._build_plain_play_button(streamer, display_name, True)
+                self._build_plain_play_button(streamer, display_name, is_online)
             )
         bottom_row.append(self._make_browser_button(streamer))
         bottom_row.append(self._make_menu_button(streamer))
@@ -485,6 +547,8 @@ class StreamerRowManager:
         display_name: str | None,
         game: str,
         viewers,
+        *,
+        is_online: bool = True,
     ) -> Gtk.Box:
         text_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         text_col.set_valign(Gtk.Align.CENTER)
@@ -498,8 +562,13 @@ class StreamerRowManager:
         name_label.add_css_class("heading")
         text_col.append(name_label)
 
+        meta_text = (
+            _("{} — {} viewers").format(game, viewers)
+            if is_online
+            else _("Offline")
+        )
         meta_label = Gtk.Label(
-            label=_("{} — {} viewers").format(game, viewers),
+            label=meta_text,
             xalign=0,
             wrap=True,
             wrap_mode=Pango.WrapMode.WORD,
@@ -676,7 +745,11 @@ class StreamerRowManager:
         }:
             self._all_offline.append(username)
             self._all_offline.sort(key=str.lower)
-        entry = self._make_entry(username, {}, "offline")
+        pinned = any(
+            s.lower() == lower for s in self.window.pinned_streamers
+        )
+        role = self._role_for(username, {}, pinned=pinned)
+        entry = self._make_entry(username, {}, role)
         self._entries[username] = entry
         self._apply_filter()
         return entry.list_child
@@ -724,8 +797,10 @@ class StreamerRowManager:
         show_thumbnails = bool(self.window.show_stream_thumbnails)
         if show_thumbnails:
             self.online_list.remove_css_class("boxed-list")
+            self.pinned_list.remove_css_class("boxed-list")
         else:
             self.online_list.add_css_class("boxed-list")
+            self.pinned_list.add_css_class("boxed-list")
 
         scrolled = self.online_list.get_ancestor(Gtk.ScrolledWindow)
         scroll_value = (
@@ -738,17 +813,15 @@ class StreamerRowManager:
         new_entries: dict[str, _RowEntry] = {}
         for streamer in online:
             info = streamer_info.get(streamer, {})
-            if streamer.lower() in pinned_lower:
-                # Pinned rows stay compact action rows and are not
-                # subdivided into online/offline sections.
-                role = "online-row"
-            else:
-                role = self._role_for(streamer, info)
+            pinned = streamer.lower() in pinned_lower
+            role = self._role_for(streamer, info, pinned=pinned)
             new_entries[streamer] = self._reuse_or_create(streamer, info, role)
 
         for streamer in offline:
+            pinned = streamer.lower() in pinned_lower
+            role = self._role_for(streamer, {}, pinned=pinned)
             new_entries[streamer] = self._reuse_or_create(
-                streamer, {}, "offline"
+                streamer, {}, role
             )
 
         self._entries = new_entries
