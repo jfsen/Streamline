@@ -17,7 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from gi.repository import GLib
 
 from src.cache import JsonFile, read_bytes, write_bytes_atomic
-from src.formatting import calculate_uptime, format_date, format_duration
+from src.formatting import (
+    calculate_uptime,
+    format_date,
+    format_duration,
+    format_seconds,
+)
 from src.notifications import (
     filter_notifiable,
     should_notify,
@@ -90,6 +95,12 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(format_duration("45m10s"), "45m")
         self.assertEqual(format_duration("12s"), "12s")
         self.assertEqual(format_duration("weird"), "weird")
+
+    def test_format_seconds(self):
+        self.assertEqual(format_seconds(0), "0s")
+        self.assertEqual(format_seconds(30), "30s")
+        self.assertEqual(format_seconds(65), "1m 5s")
+        self.assertEqual(format_seconds(120), "2m")
 
     def test_format_date_relative(self):
         now = datetime.now(timezone.utc)
@@ -571,6 +582,100 @@ class DiscoverApiTests(unittest.TestCase):
                 ("language", "fr"),
             ],
         )
+
+
+class ClipApiTests(unittest.TestCase):
+    @staticmethod
+    def _api():
+        from src.api import TwitchAPI
+
+        api = TwitchAPI.__new__(TwitchAPI)
+        api._fetch_lock = threading.RLock()
+        api._users = mock.Mock()
+        api._users.cache = {
+            "shroud": {
+                "id": "123",
+                "name": "shroud",
+                "profile_image_url": "https://img/avatar.png",
+            }
+        }
+        api._request_with_auth = mock.Mock()
+        return api
+
+    def test_get_user_clips_parses_response(self):
+        api = self._api()
+        api._request_with_auth.return_value = FakeResponse(
+            {
+                "data": [
+                    {
+                        "id": "clip1",
+                        "title": "Great play",
+                        "url": "https://clips.twitch.tv/clip1",
+                        "duration": 42.5,
+                        "created_at": "2026-01-01T00:00:00Z",
+                        "view_count": 1234,
+                        "thumbnail_url": "https://img/clip.jpg",
+                        "creator_name": "viewer",
+                    },
+                    {"title": "missing id"},
+                    {
+                        "id": "clip2",
+                        "title": "More views",
+                        "url": "https://clips.twitch.tv/clip2",
+                        "duration": 20.0,
+                        "created_at": "2025-12-31T00:00:00Z",
+                        "view_count": 9999,
+                        "thumbnail_url": "",
+                        "creator_name": "viewer",
+                    },
+                ]
+            }
+        )
+        clips = api.get_user_clips("shroud", limit=5)
+        self.assertEqual(
+            [clip["id"] for clip in clips],
+            ["clip2", "clip1"],
+        )
+        self.assertEqual(
+            clips[1],
+            {
+                "id": "clip1",
+                "title": "Great play",
+                "url": "https://clips.twitch.tv/clip1",
+                "duration": 42.5,
+                "created_at": "2026-01-01T00:00:00Z",
+                "view_count": 1234,
+                "thumbnail_url": "https://img/clip.jpg",
+                "creator_name": "viewer",
+            },
+        )
+        args, kwargs = api._request_with_auth.call_args
+        self.assertTrue(args[1].endswith("/clips"))
+        self.assertEqual(
+            kwargs["params"], {"broadcaster_id": "123", "first": 5}
+        )
+
+    def test_get_user_clips_forwards_time_bounds(self):
+        api = self._api()
+        api._request_with_auth.return_value = FakeResponse({"data": []})
+        api.get_user_clips(
+            "shroud",
+            limit=50,
+            started_at="2026-01-01T00:00:00Z",
+            ended_at="2026-01-08T00:00:00Z",
+        )
+        args, kwargs = api._request_with_auth.call_args
+        self.assertTrue(args[1].endswith("/clips"))
+        self.assertEqual(
+            kwargs["params"],
+            {
+                "broadcaster_id": "123",
+                "first": 50,
+                "started_at": "2026-01-01T00:00:00Z",
+                "ended_at": "2026-01-08T00:00:00Z",
+            },
+        )
+
 
 
 class FakeDiscoverTwitch:

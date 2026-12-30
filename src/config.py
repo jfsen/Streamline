@@ -66,6 +66,7 @@ TWITCH_TOKEN_TIMEOUT_SECONDS = 10
 TWITCH_STREAMS_TIMEOUT_SECONDS = 30
 TWITCH_USERS_TIMEOUT_SECONDS = 10
 TWITCH_VODS_TIMEOUT_SECONDS = 15
+TWITCH_CLIPS_TIMEOUT_SECONDS = 15
 TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS = 3600
 TWITCH_USERS_BATCH_SIZE = 100  # Helix maximum per /users request
 
@@ -100,6 +101,19 @@ VOD_FETCH_LIMIT = 100  # Helix maximum per VOD request
 VOD_PAGE_SIZE = 10  # rows shown per batch
 VOD_CACHE_TTL_SECONDS = 3600  # 1 hour
 VOD_REFRESH_COOLDOWN_SECONDS = 60
+
+# ── Clips ───────────────────────────────────────────────────
+
+CLIP_FETCH_LIMIT = 100  # Helix maximum per clips request
+CLIP_PAGE_SIZE = 10  # rows shown per batch
+CLIP_CACHE_TTL_SECONDS = 3600  # 1 hour
+CLIP_REFRESH_COOLDOWN_SECONDS = 60
+CLIP_TIME_FILTERS = (
+    ("all", None),
+    ("7d", 7),
+    ("30d", 30),
+    ("90d", 90),
+)
 
 # ── Discover ───────────────────────────────────────────────
 

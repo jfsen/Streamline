@@ -12,6 +12,8 @@ src/chat/message_view.py
 src/chat/page.py
 src/chat/roomstate.py
 src/cli.py
+src/clip_page.py
+src/clip_page.ui
 src/config.py
 src/dialogs.py
 src/discover_page.py

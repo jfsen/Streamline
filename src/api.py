@@ -37,8 +37,10 @@ from gi.repository import GLib
 
 from .config import (
     AVATAR_FETCH_SIZE,
+    CLIP_FETCH_LIMIT,
     DISCOVER_FETCH_LIMIT,
     DISCOVER_PAGE_SIZE,
+    TWITCH_CLIPS_TIMEOUT_SECONDS,
     TWITCH_STREAMS_TIMEOUT_SECONDS,
     TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS,
     TWITCH_TOKEN_TIMEOUT_SECONDS,
@@ -582,3 +584,68 @@ class TwitchAPI:
                     monotonic() - start_time,
                 )
             return formatted_vods
+
+    def get_user_clips(
+        self,
+        username,
+        limit=CLIP_FETCH_LIMIT,
+        started_at=None,
+        ended_at=None,
+    ):
+        """Get public clips for *username*, optionally within a time range."""
+        with self._fetch_lock:
+            start_time = monotonic()
+            logger.debug("Fetching clips for %s", username)
+
+            self.get_users([username])
+            user_id = self.user_cache.get(username, {}).get("id")
+            if not user_id:
+                logger.warning("Unknown user: %s", username)
+                return []
+
+            params = {"broadcaster_id": user_id, "first": limit}
+            if started_at:
+                params["started_at"] = started_at
+            if ended_at:
+                params["ended_at"] = ended_at
+
+            try:
+                response = self._request_with_auth(
+                    "GET",
+                    f"{TWITCH_API_BASE}/clips",
+                    params=params,
+                    timeout=TWITCH_CLIPS_TIMEOUT_SECONDS,
+                )
+                clips = response.json().get("data", [])
+            except requests.exceptions.RequestException as e:
+                logger.error("Failed to fetch clips: %s", str(e))
+                raise
+
+            formatted_clips = [
+                {
+                    "id": clip["id"],
+                    "title": clip.get("title", ""),
+                    "url": clip.get("url", ""),
+                    "duration": clip.get("duration", 0),
+                    "created_at": clip.get("created_at", ""),
+                    "view_count": clip.get("view_count", 0),
+                    "thumbnail_url": clip.get("thumbnail_url", ""),
+                    "creator_name": clip.get("creator_name", ""),
+                }
+                for clip in clips
+                if clip.get("id")
+            ]
+            formatted_clips.sort(
+                key=lambda clip: (
+                    clip["view_count"],
+                    clip["created_at"],
+                ),
+                reverse=True,
+            )
+            logger.info(
+                "Found %s clips for %s in %.2fs",
+                len(formatted_clips),
+                username,
+                monotonic() - start_time,
+            )
+            return formatted_clips

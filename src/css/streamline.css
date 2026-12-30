@@ -269,6 +269,24 @@ popover.streamer-more-popover > contents {
     padding: 0;
 }
 
+/* ── Clip time-range popover ── */
+popover.clip-filter-popover > contents {
+    padding: 0;
+}
+
+popover.clip-filter-popover .clip-filter-list {
+    background: transparent;
+    border: none;
+}
+
+popover.clip-filter-popover .clip-filter-list > row {
+    background: transparent;
+}
+
+popover.clip-filter-popover .clip-filter-list > row:hover {
+    background-color: alpha(currentColor, 0.06);
+}
+
 popover.streamer-more-popover list row {
     padding-top: 6px;
     padding-bottom: 6px;

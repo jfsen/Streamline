@@ -24,6 +24,7 @@ Streamline is a GTK4/libadwaita application that lets you follow your favorite T
 - **Live status** — See who's online and who's offline at a glance
 - **Stream playback** — Watch live streams via Streamlink with mpv, VLC, or any custom player
 - **VOD browser** — Browse and play past broadcasts (VODs) from followed channels
+- **Clips** — Browse and play recent clips from followed channels
 - **Discover** — Browse top Twitch categories, search channels, and watch live streams without following them first
 - **Chat** — Place a chat window next to the stream to see how people react
 - **Quick Play** — Watch a one-off stream without following the channel

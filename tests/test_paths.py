@@ -37,6 +37,19 @@ class PathConventionTests(unittest.TestCase):
                 Path("/tmp/state") / paths.APP_ID / "streamline.log",
             )
 
+    def test_clip_cache_path_varies_by_time_range(self):
+        with mock.patch.object(
+            paths, "cache_dir", return_value=Path("/tmp/cache")
+        ):
+            self.assertEqual(
+                paths.clip_cache_path("shroud"),
+                Path("/tmp/cache/clips/shroud.json"),
+            )
+            self.assertEqual(
+                paths.clip_cache_path("shroud", "7d"),
+                Path("/tmp/cache/clips/shroud-7d.json"),
+            )
+
     def test_state_dir_stays_inside_flatpak_scope(self):
         with mock.patch.object(paths, "IS_FLATPAK", True), mock.patch.object(
             paths.GLib, "get_user_data_dir", return_value="/tmp/flatpak-data"

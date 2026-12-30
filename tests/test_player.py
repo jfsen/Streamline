@@ -23,6 +23,53 @@ class _FakeSettings:
         self.player_type = value
 
 
+class _CommandSettings:
+    def __init__(self, quality="High", low_latency=True):
+        self.quality = quality
+        self.low_latency = low_latency
+
+    def get_string(self, key):
+        assert key == "stream-quality"
+        return self.quality
+
+    def get_boolean(self, key):
+        assert key == "low-latency"
+        return self.low_latency
+
+
+class StreamlinkCommandTests(unittest.TestCase):
+    def test_clip_uses_http_passthrough_without_low_latency(self):
+        with mock.patch.object(player, "IS_FLATPAK", False):
+            cmd = player.build_streamlink_command(
+                _CommandSettings(),
+                "https://clips.twitch.tv/clip",
+                player_cmd="/usr/bin/mpv",
+                is_vod=True,
+                is_clip=True,
+            )
+        self.assertIn("--player-passthrough=hls,http", cmd)
+        self.assertNotIn("--player-passthrough=hls", cmd)
+        self.assertNotIn("--twitch-low-latency", cmd)
+
+    def test_vod_and_live_passthrough_modes(self):
+        with mock.patch.object(player, "IS_FLATPAK", False):
+            vod_cmd = player.build_streamlink_command(
+                _CommandSettings(),
+                "https://twitch.tv/videos/1",
+                player_cmd="/usr/bin/mpv",
+                is_vod=True,
+            )
+            live_cmd = player.build_streamlink_command(
+                _CommandSettings(),
+                "https://twitch.tv/channel",
+                player_cmd="/usr/bin/mpv",
+                is_vod=False,
+            )
+        self.assertIn("--player-passthrough=hls", vod_cmd)
+        self.assertNotIn("--player-passthrough=hls,http", vod_cmd)
+        self.assertIn("--twitch-low-latency", live_cmd)
+
+
 class PlayerDetectionTests(unittest.TestCase):
     def test_detect_available_players_in_preference_order(self):
         with mock.patch.object(

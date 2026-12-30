@@ -36,6 +36,7 @@ streamline_sources = [
     'backup.py',
     'cache.py',
     'cli.py',
+    'clip_page.py',
     'config.py',
     'credentials_loader.py',
     'dialogs.py',

@@ -38,6 +38,7 @@ from .auto_refresh import AutoRefresher
 from .backup import restore_backup_file
 from .cache import clear_directory
 from .chat.config import ChatOptions
+from .clip_page import ClipPage
 from .config import (
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
@@ -838,6 +839,13 @@ class StreamlineWindow(Adw.ApplicationWindow):
     def show_vods_page(self, streamer):
         logger.info("Opening VOD page for %s", streamer)
         page = VODPage(
+            self, streamer, self._display_name(streamer), self.twitch, self.player
+        )
+        self.navigation_view.push(page)
+
+    def show_clips_page(self, streamer):
+        logger.info("Opening clips page for %s", streamer)
+        page = ClipPage(
             self, streamer, self._display_name(streamer), self.twitch, self.player
         )
         self.navigation_view.push(page)

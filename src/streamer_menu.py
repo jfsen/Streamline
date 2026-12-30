@@ -17,7 +17,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Per-streamer context menu (chat, VODs, unfollow)."""
+"""Per-streamer context menu (chat, VODs, clips, unfollow)."""
 
 from __future__ import annotations
 
@@ -88,6 +88,11 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
     listbox.append(
         make_plain_menu_row(
             _("Show VODs"), _activate(lambda: window.show_vods_page(streamer))
+        )
+    )
+    listbox.append(
+        make_plain_menu_row(
+            _("Show Clips"), _activate(lambda: window.show_clips_page(streamer))
         )
     )
 

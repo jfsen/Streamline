@@ -1,0 +1,499 @@
+# clip_page.py
+#
+# Copyright 2025 jfsen
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Clips browser page — cached loading, thumbnail cards, playback."""
+
+import gettext
+import logging
+from datetime import datetime, timedelta, timezone
+
+import requests
+from gi.repository import Adw, GLib, Gtk, Pango
+
+from . import paths
+from .cache import CACHE_SCHEMA_VERSION, JsonFile
+from .config import (
+    CLIP_CACHE_TTL_SECONDS,
+    CLIP_PAGE_SIZE,
+    CLIP_REFRESH_COOLDOWN_SECONDS,
+    CLIP_TIME_FILTERS,
+    THUMBNAIL_DISPLAY_HEIGHT,
+)
+from .formatting import format_date, format_seconds
+from .tasks import run_in_background
+from .thumbnails import build_async_thumbnail
+
+_ = gettext.gettext
+logger = logging.getLogger(__name__)
+
+_TIME_RANGE_LABELS = {
+    "all": _("All time"),
+    "7d": _("Last 7 days"),
+    "30d": _("Last 30 days"),
+    "90d": _("Last 90 days"),
+}
+
+
+
+@Gtk.Template(resource_path="/org/jfsen/Streamline/clip_page.ui")
+class ClipPage(Adw.NavigationPage):
+    """Displays a streamer's clips with thumbnails and inline actions."""
+
+    __gtype_name__ = "ClipPage"
+
+    # Template children
+    list_box = Gtk.Template.Child()
+    toast_overlay = Gtk.Template.Child()
+    refresh_button = Gtk.Template.Child()
+    filter_button = Gtk.Template.Child()
+
+    def __init__(self, parent, streamer, display_name, twitch, player):
+        super().__init__(title=_("{}'s Clips").format(display_name))
+
+        self.parent = parent
+        self.streamer = streamer
+        self.twitch = twitch
+        self.player = player
+
+        self._cleaned = False
+        self._all_clips = []
+        self._visible_clips = []
+        self._shown_count = 0
+        self._show_more_row = None
+        self._time_range = "all"
+        self._load_gen = 0
+
+        self.list_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.list_box.add_css_class("streamer-list")
+
+        self._filter_popover = Gtk.Popover()
+        self._filter_popover.set_has_arrow(False)
+        self._filter_popover.add_css_class("clip-filter-popover")
+        self._filter_popover.connect(
+            "notify::visible", self._on_filter_popover_visible
+        )
+        self.filter_button.set_popover(self._filter_popover)
+
+        self.connect("hidden", self._on_hidden)
+        self.refresh_button.connect("clicked", self._on_refresh_clicked)
+        self._load_clips()
+
+    # ── Lifecycle ────────────────────────────────────────────
+
+    def _on_hidden(self, _page) -> None:
+        """Stop pending work and release list contents."""
+        self._cleaned = True
+        self._clear_list()
+
+    def show_toast(self, message, timeout=2):
+        """Show a toast notification in the clips page."""
+        toast = Adw.Toast.new(message)
+        toast.set_timeout(timeout)
+        self.toast_overlay.add_toast(toast)
+
+    # ── Cache ────────────────────────────────────────────────
+
+    def get_cache_path(self):
+        return paths.clip_cache_path(self.streamer, self._time_range)
+
+    def load_cached_clips(self):
+        """Load clips from cache if available and not expired."""
+        data = JsonFile(self.get_cache_path()).read()
+        if not isinstance(data, dict):
+            return None
+        schema = data.get("schema")
+        if schema is not None and schema != CACHE_SCHEMA_VERSION:
+            return None
+        try:
+            cache_time = datetime.fromisoformat(data["timestamp"])
+            if cache_time.tzinfo is None:
+                cache_time = cache_time.replace(tzinfo=timezone.utc)
+            if (
+                datetime.now(timezone.utc) - cache_time
+            ).total_seconds() > CLIP_CACHE_TTL_SECONDS:
+                return None
+            clips = data["clips"]
+            return clips if isinstance(clips, list) else None
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def save_clips_cache(self, clips, time_range=None) -> None:
+        JsonFile(
+            paths.clip_cache_path(self.streamer, time_range or self._time_range)
+        ).write(
+            {
+                "schema": CACHE_SCHEMA_VERSION,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "clips": clips,
+            }
+        )
+
+    def _invalidate_clips_cache(self) -> None:
+        JsonFile(self.get_cache_path()).delete()
+
+    # ── Loading ──────────────────────────────────────────────
+
+    def _clear_list(self) -> None:
+        while row := self.list_box.get_first_child():
+            self.list_box.remove(row)
+
+    def _show_spinner(self) -> None:
+        self._clear_list()
+        self.list_box.add_css_class("boxed-list")
+        row = Adw.ActionRow(title=_("Loading clips…"))
+        spinner = Gtk.Spinner(spinning=True)
+        row.add_prefix(spinner)
+        self.list_box.append(row)
+
+    def _show_error_row(self, title, subtitle) -> None:
+        self._clear_list()
+        self.list_box.add_css_class("boxed-list")
+        row = Adw.ActionRow(title=title, subtitle=subtitle)
+        row.set_activatable(True)
+        row.add_prefix(Gtk.Image.new_from_icon_name("network-error-symbolic"))
+        row.connect("activated", lambda _r: self._load_clips())
+        self.list_box.append(row)
+
+    @staticmethod
+    def _time_bounds(time_range):
+        days = dict(CLIP_TIME_FILTERS).get(time_range)
+        if days is None:
+            return None, None
+        now = datetime.now(timezone.utc)
+        start = now - timedelta(days=days)
+        fmt = "%Y-%m-%dT%H:%M:%SZ"
+        return start.strftime(fmt), now.strftime(fmt)
+
+    def _load_clips(self) -> None:
+        """Load clips — cache check is instant, network is async."""
+        self._load_gen += 1
+        gen = self._load_gen
+        cached_clips = self.load_cached_clips()
+        if cached_clips is not None:
+            logger.debug(
+                "Using %s cached clips for %s (%s)",
+                len(cached_clips),
+                self.streamer,
+                self._time_range,
+            )
+            self.display_clips(cached_clips)
+            return
+
+        if self.twitch is None:
+            self._show_error_row(
+                _("Error Loading Clips"),
+                _("Twitch API is not configured."),
+            )
+            return
+
+        logger.debug(
+            "Cache miss for %s (%s), fetching clips from API",
+            self.streamer,
+            self._time_range,
+        )
+        self._show_spinner()
+        started_at, ended_at = self._time_bounds(self._time_range)
+        time_range = self._time_range
+        run_in_background(
+            lambda: self._fetch_clips(gen, time_range, started_at, ended_at),
+            on_done=self._on_clips_fetched,
+            on_error=lambda exc: self._on_clips_error(gen, exc),
+            name="clips-fetch",
+        )
+
+    def _fetch_clips(self, gen, time_range, started_at, ended_at):
+        clips = self.twitch.get_user_clips(
+            self.streamer,
+            started_at=started_at,
+            ended_at=ended_at,
+        )
+        self.save_clips_cache(clips, time_range)
+        return gen, clips
+
+    def _on_clips_fetched(self, result) -> None:
+        gen, clips = result
+        if self._cleaned or gen != self._load_gen:
+            return
+        self.display_clips(clips)
+
+    def _on_clips_error(self, gen, exc: BaseException) -> None:
+        if self._cleaned or gen != self._load_gen:
+            return
+        self._invalidate_clips_cache()
+        if isinstance(exc, requests.ConnectionError):
+            logger.warning("Clip fetch failed for %s: network error", self.streamer)
+            self._show_error_row(
+                _("Error Loading Clips"),
+                _("No internet connection. Check your network and try again."),
+            )
+        else:
+            logger.warning("Clip fetch failed for %s: %s", self.streamer, exc)
+            self._show_error_row(
+                _("Error Loading Clips"),
+                GLib.markup_escape_text(str(exc)),
+            )
+
+    def _on_refresh_clicked(self, _button) -> None:
+        """Refresh clips from network, with a short cooldown."""
+        cache_path = self.get_cache_path()
+        mtime = JsonFile(cache_path).mtime()
+        if mtime is not None:
+            remaining = CLIP_REFRESH_COOLDOWN_SECONDS - (
+                datetime.now(timezone.utc).timestamp() - mtime
+            )
+            if remaining > 0:
+                self.show_toast(
+                    _("Please wait {}s before refreshing").format(int(remaining))
+                )
+                return
+        self._invalidate_clips_cache()
+        self._load_clips()
+
+    # ── Rendering ────────────────────────────────────────────
+
+    def _clip_meta(self, clip) -> str:
+        parts = []
+        created_at = clip.get("created_at", "")
+        if created_at:
+            parts.append(format_date(created_at))
+        parts.append(format_seconds(clip.get("duration", 0)))
+        view_count = clip.get("view_count", 0)
+        parts.append(_("{} views").format(view_count))
+        return " • ".join(parts)
+
+    def _make_clip_buttons(self, clip):
+        play_button = Gtk.Button(icon_name="media-playback-start-symbolic")
+        play_button.add_css_class("flat")
+        play_button.set_valign(Gtk.Align.CENTER)
+        play_button.set_tooltip_text(_("Play clip"))
+        play_button.connect("clicked", lambda _b, c=clip: self.play_clip(c))
+
+        browser_button = Gtk.Button(icon_name="web-browser-symbolic")
+        browser_button.add_css_class("flat")
+        browser_button.set_valign(Gtk.Align.CENTER)
+        browser_button.set_tooltip_text(_("Open clip in browser"))
+        browser_button.connect(
+            "clicked", lambda _b, c=clip: self.open_in_browser(c)
+        )
+        return play_button, browser_button
+
+    def _build_clip_card(self, clip) -> Gtk.Box:
+        """Build a card-style row with thumbnail, title, metadata, and buttons."""
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        row.add_css_class("card")
+        row.append(
+            build_async_thumbnail(
+                clip.get("thumbnail_url", ""),
+                height=THUMBNAIL_DISPLAY_HEIGHT,
+                expand=True,
+            )
+        )
+
+        text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        text_box.set_margin_start(10)
+        text_box.set_margin_end(10)
+        text_box.set_margin_top(8)
+        text_box.set_margin_bottom(8)
+
+        title = clip.get("title") or _("Untitled clip")
+        title_label = Gtk.Label(
+            label=title,
+            xalign=0,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD,
+            max_width_chars=50,
+            ellipsize=Pango.EllipsizeMode.END,
+            lines=2,
+        )
+        title_label.add_css_class("heading")
+        title_label.set_tooltip_text(title)
+        text_box.append(title_label)
+
+        meta_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        meta_row.set_margin_top(2)
+        meta_label = Gtk.Label(label=self._clip_meta(clip), xalign=0, hexpand=True)
+        meta_label.add_css_class("dim-label")
+        meta_label.add_css_class("caption")
+        meta_row.append(meta_label)
+
+        for button in self._make_clip_buttons(clip):
+            meta_row.append(button)
+
+        text_box.append(meta_row)
+        row.append(text_box)
+        return row
+
+    def display_clips(self, clips) -> None:
+        """Store clips and render the first page."""
+        self._all_clips = list(clips)
+        self._render_current()
+
+    def _render_current(self) -> None:
+        self._visible_clips = list(self._all_clips)
+        self._shown_count = 0
+        self._show_more_row = None
+        self._render_initial(self._visible_clips)
+
+    def _render_initial(self, clips) -> None:
+        self._clear_list()
+
+        if not clips:
+            self.list_box.add_css_class("boxed-list")
+            row = Adw.ActionRow(
+                title=_("No clips found"),
+                subtitle=_("This channel has no clips available"),
+            )
+            row.add_prefix(Gtk.Image.new_from_icon_name("video-x-generic-symbolic"))
+            self.list_box.append(row)
+            return
+
+        self.list_box.remove_css_class("boxed-list")
+        count = min(CLIP_PAGE_SIZE, len(clips))
+        for clip in clips[:count]:
+            self.list_box.append(self._build_clip_card(clip))
+        self._shown_count = count
+
+        if count < len(clips):
+            self._append_show_more()
+
+    def _on_show_more(self, *_args) -> None:
+        """Append the next batch of clips without rebuilding."""
+        if self._show_more_row is not None:
+            parent = self._show_more_row.get_parent()
+            if parent is not None:
+                parent.remove(self._show_more_row)
+            self._show_more_row = None
+
+        start = self._shown_count
+        end = min(start + CLIP_PAGE_SIZE, len(self._visible_clips))
+        for clip in self._visible_clips[start:end]:
+            self.list_box.append(self._build_clip_card(clip))
+        self._shown_count = end
+
+        if end < len(self._visible_clips):
+            self._append_show_more()
+
+    def _build_show_more_row(self) -> Gtk.Widget:
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        inner.add_css_class("card")
+        inner.add_css_class("show-more-card")
+
+        center = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        center.set_size_request(-1, 48)
+        label = Gtk.Label(label=_("Show more…"))
+        label.set_halign(Gtk.Align.CENTER)
+        center.append(label)
+        inner.append(center)
+
+        click = Gtk.GestureClick.new()
+        click.connect("released", lambda *_args: self._on_show_more())
+        inner.add_controller(click)
+        return inner
+
+    def _append_show_more(self) -> None:
+        wrapper = Gtk.ListBoxRow()
+        wrapper.set_child(self._build_show_more_row())
+        self._show_more_row = wrapper
+        self.list_box.append(wrapper)
+
+    # ── Sort / time filter ───────────────────────────────────
+
+    def _on_filter_popover_visible(self, popover, _pspec) -> None:
+        if popover.get_visible():
+            self._rebuild_filter_popover()
+
+    def _make_choice_row(self, label_text, active, callback) -> Gtk.ListBoxRow:
+        row = Gtk.ListBoxRow()
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        box.set_margin_top(6)
+        box.set_margin_bottom(6)
+        label = Gtk.Label(label=label_text, xalign=0, hexpand=True)
+        box.append(label)
+        check = Gtk.Image.new_from_icon_name("object-select-symbolic")
+        check.set_visible(active)
+        check.add_css_class("language-check")
+        box.append(check)
+        row.set_child(box)
+        click = Gtk.GestureClick.new()
+        click.connect("released", lambda *_args: callback())
+        row.add_controller(click)
+        return row
+
+    def _add_filter_section(self, content, title, options, current, setter):
+        heading = Gtk.Label(label=title, xalign=0)
+        heading.add_css_class("caption")
+        heading.add_css_class("dim-label")
+        heading.set_margin_start(12)
+        heading.set_margin_end(12)
+        heading.set_margin_bottom(2)
+        content.append(heading)
+
+        listbox = Gtk.ListBox()
+        listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        listbox.add_css_class("clip-filter-list")
+        for key, label in options:
+            listbox.append(
+                self._make_choice_row(
+                    label, key == current, lambda k=key: setter(k)
+                )
+            )
+        content.append(listbox)
+
+    def _rebuild_filter_popover(self) -> None:
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        content.set_margin_top(6)
+        content.set_margin_bottom(6)
+        self._add_filter_section(
+            content,
+            _("Time range"),
+            [
+                (key, _TIME_RANGE_LABELS[key])
+                for key, _days in CLIP_TIME_FILTERS
+            ],
+            self._time_range,
+            self._select_time_range,
+        )
+        self._filter_popover.set_child(content)
+
+    def _select_time_range(self, time_range) -> None:
+        self._filter_popover.popdown()
+        if time_range == self._time_range:
+            return
+        self._time_range = time_range
+        self._load_clips()
+
+    # ── Actions ──────────────────────────────────────────────
+
+    def play_clip(self, clip) -> None:
+        """Play clip using streamlink."""
+        self.show_toast(_("Connecting..."), 1)
+        self.player.play_content(clip["url"], is_vod=True, is_clip=True)
+
+    def open_in_browser(self, clip) -> None:
+        root = self.get_root()
+        launcher = Gtk.UriLauncher.new(uri=clip["url"])
+        launcher.launch(parent=root, callback=self._on_uri_launched)
+
+    def _on_uri_launched(self, launcher, result) -> None:
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as e:
+            logger.warning("Failed to open clip in browser: %s", e)

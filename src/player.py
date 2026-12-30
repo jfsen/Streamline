@@ -123,12 +123,16 @@ def build_streamlink_command(
     *,
     player_cmd: str,
     is_vod: bool = False,
+    is_clip: bool = False,
     title: str | None = None,
 ) -> list[str]:
     """Build the streamlink argv for *url* using current player settings."""
     cmd = list(STREAMLINK_CMD)
 
-    if is_vod:
+    if is_clip:
+        # Clips are HTTP streams; hand the signed URL directly to the player.
+        cmd.append("--player-passthrough=hls,http")
+    elif is_vod:
         # Enable HLS passthrough for proper seeking in VODs.
         cmd.append("--player-passthrough=hls")
     elif settings.get_boolean("low-latency"):
@@ -161,7 +165,7 @@ class StreamPlayer:
     def __init__(self, window):
         self.window = window
 
-    def play_content(self, url, is_vod=False, display_name=None):
+    def play_content(self, url, is_vod=False, is_clip=False, display_name=None):
         """Play a stream or VOD in the background.
 
         Returns True once the launch request has been queued.  Player
@@ -175,7 +179,9 @@ class StreamPlayer:
 
         def _worker():
             try:
-                self._launch_and_monitor(settings, url, is_vod, title)
+                self._launch_and_monitor(
+                    settings, url, is_vod, is_clip, title
+                )
             except Exception:
                 logger.exception("Error in stream player thread")
                 GLib.idle_add(
@@ -192,7 +198,7 @@ class StreamPlayer:
             self.window.show_toast(_("Error starting playback"), 3)
             return False
 
-    def _launch_and_monitor(self, settings, url, is_vod, title):
+    def _launch_and_monitor(self, settings, url, is_vod, is_clip, title):
         player_cmd = find_player_executable(settings)
         if not player_cmd:
             GLib.idle_add(self._show_missing_deps_error)
@@ -206,6 +212,7 @@ class StreamPlayer:
             url,
             player_cmd=player_cmd,
             is_vod=is_vod,
+            is_clip=is_clip,
             title=title,
         )
         logger.debug("Running: %s", " ".join(cmd))

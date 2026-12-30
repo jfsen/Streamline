@@ -88,6 +88,15 @@ def vod_cache_path(streamer: str) -> Path:
     return vods_dir() / f"{streamer}.json"
 
 
+def clips_dir() -> Path:
+    return cache_dir() / "clips"
+
+
+def clip_cache_path(streamer: str, time_range: str = "all") -> Path:
+    suffix = "" if time_range == "all" else f"-{time_range}"
+    return clips_dir() / f"{streamer}{suffix}.json"
+
+
 def discover_dir() -> Path:
     return cache_dir() / "discover"
 

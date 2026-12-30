@@ -94,6 +94,18 @@ def format_duration(duration_str: str) -> str:
     return " ".join(parts) if parts else duration_str
 
 
+def format_seconds(seconds: float) -> str:
+    """Format a numeric duration (e.g. clip length) compactly."""
+    total = max(0, int(round(float(seconds))))
+    minutes, secs = divmod(total, 60)
+    if minutes:
+        if secs:
+            return f"{_('{}m').format(minutes)} {_('{}s').format(secs)}"
+        return _("{}m").format(minutes)
+    return _("{}s").format(secs)
+
+
+
 def calculate_uptime(start_time: str) -> str:
     """Calculate stream uptime from an ISO start timestamp."""
     started = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
