@@ -89,6 +89,20 @@ class CacheTests(unittest.TestCase):
             self.assertIsNone(read_bytes(Path(tmp) / "missing.bin"))
 
 
+class LanguageDataTests(unittest.TestCase):
+    def test_supported_languages_have_native_names(self):
+        from src.language_dialog import LANGUAGE_NAMES, SUPPORTED_LANGUAGES
+
+        codes = []
+        for code, name, native in SUPPORTED_LANGUAGES:
+            self.assertEqual(len(code), 2)
+            self.assertTrue(name)
+            self.assertTrue(native)
+            self.assertEqual(LANGUAGE_NAMES[code], name)
+            codes.append(code)
+        self.assertEqual(len(codes), len(set(codes)))
+
+
 class FormattingTests(unittest.TestCase):
     def test_format_duration(self):
         self.assertEqual(format_duration("1h23m45s"), "1h 23m")

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 05:04+0100\n"
+"POT-Creation-Date: 2026-12-30 12:41+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -836,7 +836,8 @@ msgstr "Aktualisieren"
 msgid "Languages: {}"
 msgstr "Sprachen: {}"
 
-#: src/discover_page.py:443 src/language_dialog.py:89 src/language_dialog.py:99
+#: src/discover_page.py:443 src/language_dialog.py:92
+#: src/language_dialog.py:102
 msgid "Languages"
 msgstr "Sprachen"
 
@@ -1052,155 +1053,155 @@ msgstr "{} Sek."
 msgid "{}h {}m"
 msgstr "{} Std. {} Min."
 
-#: src/language_dialog.py:32
+#: src/language_dialog.py:33
 msgid "Arabic"
 msgstr "Arabisch"
 
-#: src/language_dialog.py:33
+#: src/language_dialog.py:34
 msgid "Bulgarian"
 msgstr "Bulgarisch"
 
-#: src/language_dialog.py:34
+#: src/language_dialog.py:35
 msgid "Czech"
 msgstr "Tschechisch"
 
-#: src/language_dialog.py:35
+#: src/language_dialog.py:36
 msgid "Danish"
 msgstr "Dänisch"
 
-#: src/language_dialog.py:36
+#: src/language_dialog.py:37
 msgid "German"
 msgstr "Deutsch"
 
-#: src/language_dialog.py:37
+#: src/language_dialog.py:38
 msgid "Greek"
 msgstr "Griechisch"
 
-#: src/language_dialog.py:38
+#: src/language_dialog.py:39
 msgid "English"
 msgstr "Englisch"
 
-#: src/language_dialog.py:39
+#: src/language_dialog.py:40
 msgid "Spanish"
 msgstr "Spanisch"
 
-#: src/language_dialog.py:40
+#: src/language_dialog.py:41
 msgid "Estonian"
 msgstr "Estnisch"
 
-#: src/language_dialog.py:41
+#: src/language_dialog.py:42
 msgid "Finnish"
 msgstr "Finnisch"
 
-#: src/language_dialog.py:42
+#: src/language_dialog.py:43
 msgid "French"
 msgstr "Französisch"
 
-#: src/language_dialog.py:43
+#: src/language_dialog.py:44
 msgid "Hebrew"
 msgstr "Hebräisch"
 
-#: src/language_dialog.py:44
+#: src/language_dialog.py:45
 msgid "Hindi"
 msgstr "Hindi"
 
-#: src/language_dialog.py:45
+#: src/language_dialog.py:46
 msgid "Croatian"
 msgstr "Kroatisch"
 
-#: src/language_dialog.py:46
+#: src/language_dialog.py:47
 msgid "Hungarian"
 msgstr "Ungarisch"
 
-#: src/language_dialog.py:47
+#: src/language_dialog.py:48
 msgid "Indonesian"
 msgstr "Indonesisch"
 
-#: src/language_dialog.py:48
+#: src/language_dialog.py:49
 msgid "Italian"
 msgstr "Italienisch"
 
-#: src/language_dialog.py:49
+#: src/language_dialog.py:50
 msgid "Japanese"
 msgstr "Japanisch"
 
-#: src/language_dialog.py:50
+#: src/language_dialog.py:51
 msgid "Korean"
 msgstr "Koreanisch"
 
-#: src/language_dialog.py:51
+#: src/language_dialog.py:52
 msgid "Lithuanian"
 msgstr "Litauisch"
 
-#: src/language_dialog.py:52
+#: src/language_dialog.py:53
 msgid "Latvian"
 msgstr "Lettisch"
 
-#: src/language_dialog.py:53
+#: src/language_dialog.py:54
 msgid "Malay"
 msgstr "Malaiisch"
 
-#: src/language_dialog.py:54
+#: src/language_dialog.py:55
 msgid "Dutch"
 msgstr "Niederländisch"
 
-#: src/language_dialog.py:55
+#: src/language_dialog.py:56
 msgid "Norwegian"
 msgstr "Norwegisch"
 
-#: src/language_dialog.py:56
+#: src/language_dialog.py:57
 msgid "Polish"
 msgstr "Polnisch"
 
-#: src/language_dialog.py:57
+#: src/language_dialog.py:58
 msgid "Portuguese"
 msgstr "Portugiesisch"
 
-#: src/language_dialog.py:58
+#: src/language_dialog.py:59
 msgid "Romanian"
 msgstr "Rumänisch"
 
-#: src/language_dialog.py:59
+#: src/language_dialog.py:60
 msgid "Russian"
 msgstr "Russisch"
 
-#: src/language_dialog.py:60
+#: src/language_dialog.py:61
 msgid "Slovak"
 msgstr "Slowakisch"
 
-#: src/language_dialog.py:61
+#: src/language_dialog.py:62
 msgid "Slovenian"
 msgstr "Slowenisch"
 
-#: src/language_dialog.py:62
+#: src/language_dialog.py:63
 msgid "Serbian"
 msgstr "Serbisch"
 
-#: src/language_dialog.py:63
+#: src/language_dialog.py:64
 msgid "Swedish"
 msgstr "Schwedisch"
 
-#: src/language_dialog.py:64
+#: src/language_dialog.py:65
 msgid "Thai"
 msgstr "Thailändisch"
 
-#: src/language_dialog.py:65
+#: src/language_dialog.py:66
 msgid "Turkish"
 msgstr "Türkisch"
 
-#: src/language_dialog.py:66
+#: src/language_dialog.py:67
 msgid "Ukrainian"
 msgstr "Ukrainisch"
 
-#: src/language_dialog.py:67
+#: src/language_dialog.py:68
 msgid "Vietnamese"
 msgstr "Vietnamesisch"
 
-#: src/language_dialog.py:68
+#: src/language_dialog.py:69
 msgid "Chinese"
 msgstr "Chinesisch"
 
-#: src/language_dialog.py:106
+#: src/language_dialog.py:109
 msgid ""
 "Select languages to filter Discover. Leave none selected to show all "
 "languages."
@@ -1208,11 +1209,11 @@ msgstr ""
 "Wähle Sprachen zum Filtern von Entdecken. Ohne Auswahl werden alle Sprachen "
 "angezeigt."
 
-#: src/language_dialog.py:120
+#: src/language_dialog.py:123
 msgid "Search languages"
 msgstr "Sprachen suchen"
 
-#: src/language_dialog.py:166
+#: src/language_dialog.py:170
 msgid "No languages found"
 msgstr "Keine Sprachen gefunden"
 

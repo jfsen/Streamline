@@ -28,47 +28,48 @@ from gi.repository import Adw, GLib, Gtk
 _ = gettext.gettext
 
 # Common broadcast languages available on Twitch (ISO 639-1 codes).
+# Entries are (code, localized name, native name).
 SUPPORTED_LANGUAGES = (
-    ("ar", _("Arabic")),
-    ("bg", _("Bulgarian")),
-    ("cs", _("Czech")),
-    ("da", _("Danish")),
-    ("de", _("German")),
-    ("el", _("Greek")),
-    ("en", _("English")),
-    ("es", _("Spanish")),
-    ("et", _("Estonian")),
-    ("fi", _("Finnish")),
-    ("fr", _("French")),
-    ("he", _("Hebrew")),
-    ("hi", _("Hindi")),
-    ("hr", _("Croatian")),
-    ("hu", _("Hungarian")),
-    ("id", _("Indonesian")),
-    ("it", _("Italian")),
-    ("ja", _("Japanese")),
-    ("ko", _("Korean")),
-    ("lt", _("Lithuanian")),
-    ("lv", _("Latvian")),
-    ("ms", _("Malay")),
-    ("nl", _("Dutch")),
-    ("no", _("Norwegian")),
-    ("pl", _("Polish")),
-    ("pt", _("Portuguese")),
-    ("ro", _("Romanian")),
-    ("ru", _("Russian")),
-    ("sk", _("Slovak")),
-    ("sl", _("Slovenian")),
-    ("sr", _("Serbian")),
-    ("sv", _("Swedish")),
-    ("th", _("Thai")),
-    ("tr", _("Turkish")),
-    ("uk", _("Ukrainian")),
-    ("vi", _("Vietnamese")),
-    ("zh", _("Chinese")),
+    ("ar", _("Arabic"), "العربية"),
+    ("bg", _("Bulgarian"), "Български"),
+    ("cs", _("Czech"), "Čeština"),
+    ("da", _("Danish"), "Dansk"),
+    ("de", _("German"), "Deutsch"),
+    ("el", _("Greek"), "Ελληνικά"),
+    ("en", _("English"), "English"),
+    ("es", _("Spanish"), "Español"),
+    ("et", _("Estonian"), "Eesti"),
+    ("fi", _("Finnish"), "Suomi"),
+    ("fr", _("French"), "Français"),
+    ("he", _("Hebrew"), "עברית"),
+    ("hi", _("Hindi"), "हिन्दी"),
+    ("hr", _("Croatian"), "Hrvatski"),
+    ("hu", _("Hungarian"), "Magyar"),
+    ("id", _("Indonesian"), "Bahasa Indonesia"),
+    ("it", _("Italian"), "Italiano"),
+    ("ja", _("Japanese"), "日本語"),
+    ("ko", _("Korean"), "한국어"),
+    ("lt", _("Lithuanian"), "Lietuvių"),
+    ("lv", _("Latvian"), "Latviešu"),
+    ("ms", _("Malay"), "Bahasa Melayu"),
+    ("nl", _("Dutch"), "Nederlands"),
+    ("no", _("Norwegian"), "Norsk"),
+    ("pl", _("Polish"), "Polski"),
+    ("pt", _("Portuguese"), "Português"),
+    ("ro", _("Romanian"), "Română"),
+    ("ru", _("Russian"), "Русский"),
+    ("sk", _("Slovak"), "Slovenčina"),
+    ("sl", _("Slovenian"), "Slovenščina"),
+    ("sr", _("Serbian"), "Српски"),
+    ("sv", _("Swedish"), "Svenska"),
+    ("th", _("Thai"), "ไทย"),
+    ("tr", _("Turkish"), "Türkçe"),
+    ("uk", _("Ukrainian"), "Українська"),
+    ("vi", _("Vietnamese"), "Tiếng Việt"),
+    ("zh", _("Chinese"), "中文"),
 )
 
-LANGUAGE_NAMES = dict(SUPPORTED_LANGUAGES)
+LANGUAGE_NAMES = {code: name for code, name, _native in SUPPORTED_LANGUAGES}
 
 
 class LanguageSelectionDialog(Adw.Dialog):
@@ -79,7 +80,9 @@ class LanguageSelectionDialog(Adw.Dialog):
     def __init__(self, settings):
         super().__init__()
         self._settings = settings
-        self._known_codes = {code for code, _name in SUPPORTED_LANGUAGES}
+        self._known_codes = {
+            code for code, _name, _native in SUPPORTED_LANGUAGES
+        }
         self._selected = {
             str(code).lower()
             for code in settings.get_strv("discover-languages")
@@ -147,8 +150,8 @@ class LanguageSelectionDialog(Adw.Dialog):
         self._render_list()
 
     @staticmethod
-    def _sort_key(entry: tuple[str, str]) -> str:
-        return entry[1].casefold()
+    def _sort_key(entry: tuple[str, str, str]) -> str:
+        return entry[2].casefold()
 
     def _render_list(self) -> None:
         while child := self._list_box.get_first_child():
@@ -156,11 +159,12 @@ class LanguageSelectionDialog(Adw.Dialog):
 
         query = self._search_entry.get_text().strip().casefold()
         entries = [
-            (code, name)
-            for code, name in SUPPORTED_LANGUAGES
+            (code, name, native)
+            for code, name, native in SUPPORTED_LANGUAGES
             if not query
             or query in code.casefold()
             or query in name.casefold()
+            or query in native.casefold()
         ]
         if not entries:
             self._list_box.append(Adw.ActionRow(title=_("No languages found")))
@@ -175,8 +179,10 @@ class LanguageSelectionDialog(Adw.Dialog):
             key=self._sort_key,
         )
 
-        for code, name in selected + unselected:
-            row = Adw.ActionRow(title=name)
+        for code, name, native in selected + unselected:
+            row = Adw.ActionRow(title=native)
+            if name.casefold() != native.casefold():
+                row.set_subtitle(name)
             row.set_activatable(True)
             check = Gtk.Image.new_from_icon_name("object-select-symbolic")
             check.set_valign(Gtk.Align.CENTER)
