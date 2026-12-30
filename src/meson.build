@@ -37,6 +37,7 @@ streamline_sources = [
     'cache.py',
     'cli.py',
     'config.py',
+    'credentials_loader.py',
     'dialogs.py',
     'discover_page.py',
     'discover_service.py',

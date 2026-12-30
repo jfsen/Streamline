@@ -43,9 +43,8 @@ from .config import (
     DEFAULT_WIDTH,
     MIN_HEIGHT,
     MIN_WIDTH,
-    TWITCH_CLIENT_ID,
-    TWITCH_CLIENT_SECRET,
 )
+from .credentials_loader import load_twitch_credentials
 from .dialogs import StreamlineDialogs
 from .discover_page import CategoryPage, DiscoverPage
 from .discover_service import DiscoverService
@@ -283,11 +282,12 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     def _init_twitch_api(self):
         """Initialize the Twitch API and show cached data immediately."""
-        if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
+        client_id, client_secret = load_twitch_credentials()
+        if not client_id or not client_secret:
             logger.warning("Twitch API not configured — client ID or secret missing")
             return
         try:
-            self.twitch = TwitchAPI(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
+            self.twitch = TwitchAPI(client_id, client_secret)
             self.discover_service.twitch = self.twitch
             logger.info("Twitch API initialized")
         except Exception:

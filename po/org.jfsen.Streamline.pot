@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 23:22+0100\n"
+"POT-Creation-Date: 2026-12-30 00:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: data/org.jfsen.Streamline.desktop.in:2
-#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:186
+#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:185
 #: src/window.ui:6
 msgid "Streamline"
 msgstr ""
@@ -511,8 +511,8 @@ msgstr ""
 #: src/cli.py:166
 msgid ""
 "Twitch API credentials not configured.\n"
-"Copy src/credentials.example.py to src/credentials.py and fill in your keys, "
-"or set STREAMLINE_TWITCH_CLIENT_ID and STREAMLINE_TWITCH_CLIENT_SECRET."
+"Copy src/credentials.example.py to src/credentials.py and fill in your "
+"Client ID and Client Secret."
 msgstr ""
 
 #: src/cli.py:182
@@ -1576,7 +1576,7 @@ msgstr ""
 msgid "Refresh VODs"
 msgstr ""
 
-#: src/window.py:271
+#: src/window.py:270
 #, python-brace-format
 msgid "Media player set to {}"
 msgstr ""

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 23:22+0100\n"
+"POT-Creation-Date: 2026-12-30 00:58+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: data/org.jfsen.Streamline.desktop.in:2
-#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:186
+#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:185
 #: src/window.ui:6
 msgid "Streamline"
 msgstr "Streamline"
@@ -530,13 +530,12 @@ msgstr "Befehle"
 #: src/cli.py:166
 msgid ""
 "Twitch API credentials not configured.\n"
-"Copy src/credentials.example.py to src/credentials.py and fill in your keys, "
-"or set STREAMLINE_TWITCH_CLIENT_ID and STREAMLINE_TWITCH_CLIENT_SECRET."
+"Copy src/credentials.example.py to src/credentials.py and fill in your "
+"Client ID and Client Secret."
 msgstr ""
 "Twitch-API-Zugangsdaten sind nicht konfiguriert.\n"
 "Kopiere src/credentials.example.py nach src/credentials.py und trage deine "
-"Schlüssel ein, oder setze STREAMLINE_TWITCH_CLIENT_ID und "
-"STREAMLINE_TWITCH_CLIENT_SECRET."
+"Client ID und dein Client Secret ein."
 
 #: src/cli.py:182
 msgid "No username provided."
@@ -1636,7 +1635,7 @@ msgstr "VODs"
 msgid "Refresh VODs"
 msgstr "VODs aktualisieren"
 
-#: src/window.py:271
+#: src/window.py:270
 #, python-brace-format
 msgid "Media player set to {}"
 msgstr "Mediaplayer auf {} gesetzt"

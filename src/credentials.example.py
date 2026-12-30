@@ -1,13 +1,8 @@
 """Twitch API credentials for Streamline — never commit this file.
 
-There are two ways to provide credentials.  Environment variables are
-recommended because they work everywhere (source builds, Flatpak, dev):
-
-    export STREAMLINE_TWITCH_CLIENT_ID=your_client_id
-    export STREAMLINE_TWITCH_CLIENT_SECRET=your_client_secret
-
-If you prefer a file (source builds only), copy this file to
-credentials.py and fill in your keys.  It is gitignored:
+Copy this file to credentials.py and fill in your Client ID and Client
+Secret.  credentials.py is gitignored and automatically picked up by
+both Meson and Flatpak builds:
 
     $ cp src/credentials.example.py src/credentials.py
     $ $EDITOR src/credentials.py

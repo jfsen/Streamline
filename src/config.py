@@ -21,10 +21,9 @@
 
 Durations are seconds unless the name ends in ``_MS`` (milliseconds).
 Pixel sizes are logical pixels.  Chat-specific tunables live in
-``src/chat/config.py``.
+``src/chat/config.py``.  API credentials do not belong here; see
+``src/credentials_loader.py`` and ``src/credentials.example.py``.
 """
-
-import os
 
 # ── Window ──────────────────────────────────────────────────
 # Main window geometry in logical pixels.
@@ -59,37 +58,9 @@ QUALITY_PRESETS = {
 PLAYER_DISCOVERY_TIMEOUT_SECONDS = 5  # flatpak-spawn host lookup timeout
 
 # ── Twitch API ──────────────────────────────────────────────
-# Credentials are resolved at import time, in this order:
-#   1. STREAMLINE_TWITCH_CLIENT_ID / STREAMLINE_TWITCH_CLIENT_SECRET
-#      environment variables
-#   2. src/credentials.py (local, gitignored — copy from
-#      credentials.example.py)
-#   3. empty defaults below
-# If nothing is set the API is skipped and cached data is still shown.
-
-TWITCH_CLIENT_ID = ""
-TWITCH_CLIENT_SECRET = ""
-
-if not TWITCH_CLIENT_ID:
-    TWITCH_CLIENT_ID = os.environ.get("STREAMLINE_TWITCH_CLIENT_ID", "")
-if not TWITCH_CLIENT_SECRET:
-    TWITCH_CLIENT_SECRET = os.environ.get("STREAMLINE_TWITCH_CLIENT_SECRET", "")
-
-if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
-    try:
-        from .credentials import (  # type: ignore[import-untyped]
-            TWITCH_CLIENT_ID as _fid,
-        )
-        from .credentials import (
-            TWITCH_CLIENT_SECRET as _fsec,
-        )
-
-        if not TWITCH_CLIENT_ID:
-            TWITCH_CLIENT_ID = _fid
-        if not TWITCH_CLIENT_SECRET:
-            TWITCH_CLIENT_SECRET = _fsec
-    except ImportError:
-        pass
+# Request timeouts and batching.  Credentials live in the gitignored
+# src/credentials.py (copy from credentials.example.py) and are loaded by
+# src/credentials_loader.py.
 
 TWITCH_TOKEN_TIMEOUT_SECONDS = 10
 TWITCH_STREAMS_TIMEOUT_SECONDS = 30

@@ -55,21 +55,21 @@ player (mpv, VLC, or similar) is needed on the host system.
 If you prefer to build the Flatpak yourself, clone the repository, use the
 included manifest, and provide your own Twitch API credentials.  Get a
 **Client ID** and **Client Secret** from the
-[Twitch Developer Console](https://dev.twitch.tv/console/apps):
+[Twitch Developer Console](https://dev.twitch.tv/console/apps), then create
+the gitignored local credentials file:
 
 ```bash
 git clone https://github.com/jfsen/Streamline.git
 cd Streamline
+cp src/credentials.example.py src/credentials.py
+$EDITOR src/credentials.py
 flatpak-builder --user --install --force-clean build-dir org.jfsen.Streamline.json
-flatpak override --user \
-  --env=STREAMLINE_TWITCH_CLIENT_ID=your_client_id \
-  --env=STREAMLINE_TWITCH_CLIENT_SECRET=your_client_secret \
-  org.jfsen.Streamline
 ```
 
 For a one-command local rebuild, use the helper script (requires
-`flatpak-builder`). It builds `org.jfsen.Streamline.flatpak` in the project
-root and picks up the local, gitignored `src/credentials.py`:
+`flatpak-builder`). It also picks up the local, gitignored
+`src/credentials.py` and builds `org.jfsen.Streamline.flatpak` in the
+project root:
 
 ```bash
 ./build-flatpak.sh
@@ -119,17 +119,12 @@ sudo dnf install meson python3 python3-gobject gtk4 libadwaita \
 Get a **Client ID** and **Client Secret** from the
 [Twitch Developer Console](https://dev.twitch.tv/console/apps).
 
-For source builds, create a local config file (it is gitignored):
+Create the local credentials file (it is gitignored) and fill in the Client
+ID and Client Secret:
 
 ```bash
 cp src/credentials.example.py src/credentials.py
 $EDITOR src/credentials.py
-```
-
-You can also use environment variables instead:
-```bash
-export STREAMLINE_TWITCH_CLIENT_ID=your_client_id
-export STREAMLINE_TWITCH_CLIENT_SECRET=your_client_secret
 ```
 
 #### Build and install (system-wide)

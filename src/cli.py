@@ -34,7 +34,7 @@ import sys
 from gi.repository import Gio
 
 from .api import TwitchAPI
-from .config import TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET
+from .credentials_loader import load_twitch_credentials
 from .paths import APP_ID
 from .player import build_streamlink_command, find_player_executable
 from .streamers import StreamerService, parse_usernames
@@ -165,14 +165,14 @@ class CliHandler:
         return _(
             "Twitch API credentials not configured.\n"
             "Copy src/credentials.example.py to src/credentials.py "
-            "and fill in your keys, or set STREAMLINE_TWITCH_CLIENT_ID "
-            "and STREAMLINE_TWITCH_CLIENT_SECRET."
+            "and fill in your Client ID and Client Secret."
         )
 
     def _init_api(self):
-        if not TWITCH_CLIENT_ID or not TWITCH_CLIENT_SECRET:
+        client_id, client_secret = load_twitch_credentials()
+        if not client_id or not client_secret:
             return None
-        return TwitchAPI(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
+        return TwitchAPI(client_id, client_secret)
 
     # ── play ──────────────────────────────────────────────────
 
