@@ -45,8 +45,11 @@ _MONTH_ABBREVIATIONS = (
 )
 
 
-def _month_day(date: datetime) -> str:
-    return f"{_MONTH_ABBREVIATIONS[date.month - 1]} {date.day:02d}"
+def _month_day(date: datetime, current_year: int) -> str:
+    text = f"{_MONTH_ABBREVIATIONS[date.month - 1]} {date.day:02d}"
+    if date.year != current_year:
+        return f"{text}, {date.year}"
+    return text
 
 
 def format_date(date_str: str) -> str:
@@ -56,7 +59,7 @@ def format_date(date_str: str) -> str:
     delta = now - date
 
     if delta.total_seconds() < 0:
-        return _month_day(date)
+        return _month_day(date, now.year)
 
     minutes = int(delta.total_seconds() // 60)
     if minutes < 1:
@@ -75,7 +78,7 @@ def format_date(date_str: str) -> str:
         weeks = days // 7
         return _("{}w ago").format(weeks)
 
-    return _month_day(date)
+    return _month_day(date, now.year)
 
 
 def format_duration(duration_str: str) -> str:
@@ -92,17 +95,6 @@ def format_duration(duration_str: str) -> str:
         if s:
             parts.append(_("{}s").format(s.group(1)))
     return " ".join(parts) if parts else duration_str
-
-
-def format_seconds(seconds: float) -> str:
-    """Format a numeric duration (e.g. clip length) compactly."""
-    total = max(0, int(round(float(seconds))))
-    minutes, secs = divmod(total, 60)
-    if minutes:
-        if secs:
-            return f"{_('{}m').format(minutes)} {_('{}s').format(secs)}"
-        return _("{}m").format(minutes)
-    return _("{}s").format(secs)
 
 
 

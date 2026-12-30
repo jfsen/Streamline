@@ -21,7 +21,6 @@ from src.formatting import (
     calculate_uptime,
     format_date,
     format_duration,
-    format_seconds,
 )
 from src.notifications import (
     filter_notifiable,
@@ -110,11 +109,6 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(format_duration("12s"), "12s")
         self.assertEqual(format_duration("weird"), "weird")
 
-    def test_format_seconds(self):
-        self.assertEqual(format_seconds(0), "0s")
-        self.assertEqual(format_seconds(30), "30s")
-        self.assertEqual(format_seconds(65), "1m 5s")
-        self.assertEqual(format_seconds(120), "2m")
 
     def test_format_date_relative(self):
         now = datetime.now(timezone.utc)
@@ -132,6 +126,10 @@ class FormattingTests(unittest.TestCase):
         )
         self.assertEqual(
             format_date((now - timedelta(days=14)).isoformat()), "2w ago"
+        )
+        old = datetime(now.year - 1, 7, 5, tzinfo=timezone.utc)
+        self.assertEqual(
+            format_date(old.isoformat()), f"Jul 05, {now.year - 1}"
         )
 
     def test_calculate_uptime(self):

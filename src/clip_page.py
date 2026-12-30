@@ -35,7 +35,7 @@ from .config import (
     CLIP_TIME_FILTERS,
     THUMBNAIL_DISPLAY_HEIGHT,
 )
-from .formatting import format_date, format_seconds
+from .formatting import format_date
 from .tasks import run_in_background
 from .thumbnails import build_async_thumbnail
 from .widgets import open_uri_in_browser
@@ -274,7 +274,6 @@ class ClipPage(Adw.NavigationPage):
         created_at = clip.get("created_at", "")
         if created_at:
             parts.append(format_date(created_at))
-        parts.append(format_seconds(clip.get("duration", 0)))
         view_count = clip.get("view_count", 0)
         parts.append(_("{} views").format(view_count))
         return " • ".join(parts)
