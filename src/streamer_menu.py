@@ -26,6 +26,7 @@ import gettext
 from gi.repository import GLib, Gtk
 
 from .notifications import should_notify, toggle_notification
+from .widgets import make_plain_menu_row
 
 _ = gettext.gettext
 
@@ -166,16 +167,3 @@ def build_menu_popover(window, streamer: str) -> Gtk.Popover:
     popover.connect("notify::visible", lambda p, *_: _sync_rows(p))
     return popover
 
-
-def make_plain_menu_row(label_text: str, handler) -> Gtk.ListBoxRow:
-    label = Gtk.Label(label=label_text, xalign=0)
-    label.set_margin_start(12)
-    label.set_margin_end(12)
-    label.set_margin_top(4)
-    label.set_margin_bottom(4)
-    row = Gtk.ListBoxRow()
-    row.set_child(label)
-    click = Gtk.GestureClick.new()
-    click.connect("released", handler)
-    row.add_controller(click)
-    return row

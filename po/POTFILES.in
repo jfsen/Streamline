@@ -6,6 +6,7 @@ data/org.jfsen.Streamline.gschema.xml
 src/api.py
 src/app.py
 src/auto_refresh.py
+src/backup.py
 src/chat/chat_window.py
 src/chat/irc_client.py
 src/chat/message_view.py

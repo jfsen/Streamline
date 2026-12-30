@@ -35,7 +35,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from .api import TwitchAPI
 from .auto_refresh import AutoRefresher
-from .backup import restore_backup_file
+from .backup import add_backup_import_filters, restore_backup_file
 from .cache import clear_directory
 from .chat.config import ChatOptions
 from .clip_page import ClipPage
@@ -58,15 +58,13 @@ from .player import (
     apply_detected_players,
     detect_available_players,
 )
-from .preferences import (
-    StreamlinePreferences,
-    add_backup_import_filters,
-)
+from .preferences import StreamlinePreferences
 from .streamers import FollowOutcome, StreamerService, parse_usernames
 from .streamer_list import StreamerRowManager
 from .tasks import run_in_background
 from .theme import ThemeManager
 from .vod_page import VODPage
+from .widgets import open_uri_in_browser
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -484,15 +482,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
     # ── Browser ──────────────────────────────────────────────
 
     def open_stream_in_browser(self, streamer):
-        url = f"https://twitch.tv/{streamer}"
-        launcher = Gtk.UriLauncher.new(uri=url)
-        launcher.launch(parent=self, callback=self._on_uri_launched)
-
-    def _on_uri_launched(self, launcher, result):
-        try:
-            launcher.launch_finish(result)
-        except GLib.Error as e:
-            logger.warning("Failed to open stream in browser: %s", e)
+        open_uri_in_browser(
+            self, f"https://twitch.tv/{streamer}", description="stream"
+        )
 
     def show_error_dialog(self, heading, message):
         self.dialogs.show_error_dialog(heading, message)

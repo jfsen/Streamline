@@ -30,7 +30,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk
 
 from .paths import APP_ID
-from .widgets import ensure_app_css
+from .theme import ensure_app_css
 from .window import StreamlineWindow
 
 _ = gettext.gettext

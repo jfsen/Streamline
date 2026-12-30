@@ -51,12 +51,12 @@ from .config import (
 from .formatting import calculate_uptime
 from .image_cache import image_cache
 from .streamer_menu import build_menu_popover
+from .theme import ensure_app_css
 from .widgets import (
     build_group_header,
     build_thumbnail_fallback,
     build_thumbnail_image,
     configure_thumbnail_area,
-    ensure_app_css,
 )
 
 logger = logging.getLogger(__name__)

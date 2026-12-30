@@ -43,10 +43,10 @@ from .config import (
 )
 from .formatting import calculate_uptime
 from .language_dialog import LANGUAGE_NAMES, LanguageSelectionDialog
-from .streamer_menu import make_plain_menu_row
 from .tasks import run_in_background
+from .theme import ensure_app_css
 from .thumbnails import build_async_avatar, build_async_thumbnail
-from .widgets import build_group_header, ensure_app_css
+from .widgets import build_group_header, make_plain_menu_row
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)

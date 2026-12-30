@@ -37,6 +37,7 @@ from .config import (
 from .formatting import format_date, format_duration
 from .tasks import run_in_background
 from .thumbnails import build_async_thumbnail
+from .widgets import open_uri_in_browser
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -411,12 +412,6 @@ class VODPage(Adw.NavigationPage):
         self.player.play_content(vod["url"], is_vod=True)
 
     def open_in_browser(self, vod) -> None:
-        root = self.get_root()
-        launcher = Gtk.UriLauncher.new(uri=vod["url"])
-        launcher.launch(parent=root, callback=self._on_uri_launched)
-
-    def _on_uri_launched(self, launcher, result) -> None:
-        try:
-            launcher.launch_finish(result)
-        except GLib.Error as e:
-            logger.warning("Failed to open VOD in browser: %s", e)
+        open_uri_in_browser(
+            self.get_root(), vod["url"], description="VOD"
+        )

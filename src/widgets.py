@@ -17,30 +17,19 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Shared widget builders used by streamer cards and VOD cards."""
+"""Shared widget builders used across application pages."""
 
 from __future__ import annotations
 
-from gi.repository import Gtk
+import logging
+
+from gi.repository import GLib, Gtk
 
 from .config import THUMBNAIL_DISPLAY_HEIGHT, THUMBNAIL_FALLBACK_ICON_SIZE
 from .image_cache import image_cache
 
 THUMBNAIL_ICON = "camera-video-symbolic"
-_APP_CSS_LOADED = False
-
-
-def ensure_app_css(display) -> None:
-    """Load the bundled application CSS onto *display* once per process."""
-    global _APP_CSS_LOADED
-    if _APP_CSS_LOADED or display is None:
-        return
-    _APP_CSS_LOADED = True
-    provider = Gtk.CssProvider()
-    provider.load_from_resource("/org/jfsen/Streamline/css/streamline.css")
-    Gtk.StyleContext.add_provider_for_display(
-        display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-    )
+logger = logging.getLogger(__name__)
 
 
 def build_group_header(title: str) -> tuple[Gtk.Box, Gtk.Label]:
@@ -72,6 +61,34 @@ def build_thumbnail_fallback(
     icon.set_vexpand(True)
     box.append(icon)
     return box
+
+
+def make_plain_menu_row(label_text: str, handler) -> Gtk.ListBoxRow:
+    """Build a simple clickable label row for popover menus."""
+    label = Gtk.Label(label=label_text, xalign=0)
+    label.set_margin_start(12)
+    label.set_margin_end(12)
+    label.set_margin_top(4)
+    label.set_margin_bottom(4)
+    row = Gtk.ListBoxRow()
+    row.set_child(label)
+    click = Gtk.GestureClick.new()
+    click.connect("released", handler)
+    row.add_controller(click)
+    return row
+
+
+def open_uri_in_browser(parent, uri: str, description: str = "link") -> None:
+    """Launch *uri* in the default browser via Gtk.UriLauncher."""
+    launcher = Gtk.UriLauncher.new(uri=uri)
+
+    def _on_launched(launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as exc:
+            logger.warning("Failed to open %s in browser: %s", description, exc)
+
+    launcher.launch(parent=parent, callback=_on_launched)
 
 
 def replace_box_child(container: Gtk.Box, child: Gtk.Widget) -> None:

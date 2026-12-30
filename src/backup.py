@@ -21,15 +21,40 @@
 
 from __future__ import annotations
 
+import gettext
 import json
 from datetime import datetime, timezone
 
-from gi.repository import GLib
+import gi
+
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import GLib, Gtk
 
 from .paths import APP_ID
 from .streamers import parse_usernames
 
+_ = gettext.gettext
 BACKUP_VERSION = 1
+
+
+def backup_file_filter() -> Gtk.FileFilter:
+    """File filter for JSON backup files."""
+    filter_backup = Gtk.FileFilter()
+    filter_backup.set_name(_("Backup files"))
+    filter_backup.add_mime_type("application/json")
+    filter_backup.add_pattern("*.json")
+    return filter_backup
+
+
+def add_backup_import_filters(dialog: Gtk.FileChooserNative) -> None:
+    """Allow selecting JSON backups and legacy text streamer lists."""
+    dialog.add_filter(backup_file_filter())
+    filter_text = Gtk.FileFilter()
+    filter_text.set_name(_("Text files"))
+    filter_text.add_mime_type("text/plain")
+    filter_text.add_pattern("*.txt")
+    dialog.add_filter(filter_text)
 
 
 def backup_filename(now: datetime | None = None) -> str:

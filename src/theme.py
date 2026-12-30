@@ -32,6 +32,21 @@ from .config import THEME_KEYS
 from .paths import APP_ID
 
 logger = logging.getLogger(__name__)
+_APP_CSS_LOADED = False
+
+
+def ensure_app_css(display) -> None:
+    """Load the bundled application CSS onto *display* once per process."""
+    global _APP_CSS_LOADED
+    if _APP_CSS_LOADED or display is None:
+        return
+    _APP_CSS_LOADED = True
+    provider = Gtk.CssProvider()
+    provider.load_from_resource("/org/jfsen/Streamline/css/streamline.css")
+    Gtk.StyleContext.add_provider_for_display(
+        display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+
 
 # Map custom theme keys (everything except system/light/dark) to
 # their bundled CSS resource paths.
