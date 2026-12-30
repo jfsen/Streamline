@@ -32,6 +32,7 @@ MIN_WIDTH = 320
 MIN_HEIGHT = 400
 DEFAULT_WIDTH = 360
 DEFAULT_HEIGHT = 700
+SEARCH_MAX_WIDTH = 520  # search box max width in px
 
 # ── Themes ──────────────────────────────────────────────────
 # Builtin themes use Adwaita palettes; custom ones use .css files
@@ -120,7 +121,6 @@ CLIP_TIME_FILTERS = (
 
 DISCOVER_FETCH_LIMIT = 100  # Helix maximum per API page request
 DISCOVER_PAGE_SIZE = 20  # results revealed per "Show more" step
-DISCOVER_SEARCH_MAX_WIDTH = 520  # search box max width in px
 DISCOVER_SEARCH_CACHE_ENTRIES = 32  # distinct search pages kept in memory
 DISCOVER_TOP_GAMES_TTL_SECONDS = 1200  # top categories change slowly
 DISCOVER_CATEGORY_STREAMS_TTL_SECONDS = 300  # first page reuse

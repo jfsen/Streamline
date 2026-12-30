@@ -62,19 +62,23 @@
                     <property name="transition-type">slide-down</property>
                     <property name="reveal-child">False</property>
                     <child>
-                      <object class="GtkSearchEntry" id="streamer_search_entry">
-                        <property name="hexpand">True</property>
+                      <object class="AdwClamp" id="streamer_search_clamp">
                         <property name="margin-start">12</property>
                         <property name="margin-end">12</property>
                         <property name="margin-top">8</property>
                         <property name="margin-bottom">4</property>
-                        <property
-                                                    name="placeholder-text"
-                                                    translatable="yes"
-                                                >Search streamers and categories</property>
-                        <style>
-                          <class name="streamer-search-entry" />
-                        </style>
+                        <child>
+                          <object class="GtkSearchEntry" id="streamer_search_entry">
+                            <property name="hexpand">True</property>
+                            <property
+                                                        name="placeholder-text"
+                                                        translatable="yes"
+                                                    >Search streamers and categories</property>
+                            <style>
+                              <class name="streamer-search-entry" />
+                            </style>
+                          </object>
+                        </child>
                       </object>
                     </child>
                   </object>

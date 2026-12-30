@@ -37,7 +37,7 @@ from .config import (
     DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS,
     DISCOVER_FETCH_LIMIT,
     DISCOVER_PAGE_SIZE,
-    DISCOVER_SEARCH_MAX_WIDTH,
+    SEARCH_MAX_WIDTH,
     STREAM_THUMBNAIL_STALE_SECONDS,
     THUMBNAIL_DISPLAY_HEIGHT,
 )
@@ -601,7 +601,7 @@ class DiscoverPage(_DiscoverBasePage):
         self._load_top_games()
 
     def _build_top_content(self, content: Gtk.Box) -> None:
-        clamp = Adw.Clamp(maximum_size=DISCOVER_SEARCH_MAX_WIDTH)
+        clamp = Adw.Clamp(maximum_size=SEARCH_MAX_WIDTH)
         clamp.set_margin_start(12)
         clamp.set_margin_end(12)
         clamp.set_margin_top(8)

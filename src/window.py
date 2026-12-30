@@ -44,6 +44,7 @@ from .config import (
     DEFAULT_WIDTH,
     MIN_HEIGHT,
     MIN_WIDTH,
+    SEARCH_MAX_WIDTH,
 )
 from .credentials_loader import load_twitch_credentials
 from .dialogs import StreamlineDialogs
@@ -85,6 +86,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
     discover_button = Gtk.Template.Child()
     streamer_search_revealer = Gtk.Template.Child()
     streamer_search_entry = Gtk.Template.Child()
+    streamer_search_clamp = Gtk.Template.Child()
     main_stack = Gtk.Template.Child()
     streamer_scroll = Gtk.Template.Child()
     welcome_page = Gtk.Template.Child()
@@ -168,6 +170,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
         )
         self._welcome_button_size_group.add_widget(self.welcome_discover_button)
         self._welcome_button_size_group.add_widget(self.welcome_restore_button)
+        self.streamer_search_clamp.set_maximum_size(SEARCH_MAX_WIDTH)
         self.streamer_search_entry.connect(
             "search-changed", self._on_streamer_search_changed
         )
