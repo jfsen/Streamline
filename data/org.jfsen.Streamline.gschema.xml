@@ -110,6 +110,12 @@
             <description
             >Display live preview thumbnails for online streams as cards</description>
         </key>
+        <key name="show-discover-stream-thumbnails" type="b">
+            <default>true</default>
+            <summary>Show Discover stream thumbnails</summary>
+            <description
+            >Display live preview thumbnails for streams on Discover category pages</description>
+        </key>
         <key name="auto-refresh" type="b">
             <default>false</default>
             <summary>Auto-refresh</summary>

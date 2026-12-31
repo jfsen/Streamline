@@ -249,6 +249,17 @@ def _section_group(title: str) -> tuple[Adw.PreferencesGroup, Gtk.ListBox]:
     return group, list_box
 
 
+def _play_button(page, stream: dict) -> Gtk.Button:
+    button = Gtk.Button(icon_name="media-playback-start-symbolic")
+    button.add_css_class("flat")
+    button.set_valign(Gtk.Align.CENTER)
+    button.set_tooltip_text(_("Play stream"))
+    if not stream.get("live", False):
+        button.add_css_class("offline-stream-button")
+    button.connect("clicked", lambda _b, s=stream: _play(page, s))
+    return button
+
+
 def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
     login = channel["login"]
     row = Adw.ActionRow()
@@ -270,12 +281,15 @@ def _make_channel_row(page, channel: dict) -> Adw.ActionRow:
         row.set_tooltip_text(title_text)
 
     display_name = channel.get("name") or login
-    avatar = build_async_avatar(
-        channel.get("profile_image_url", ""),
-        size=DISCOVER_AVATAR_SIZE,
-        name=display_name,
-    )
-    row.add_prefix(avatar)
+    if page._show_profile_pictures:
+        avatar = build_async_avatar(
+            channel.get("profile_image_url", ""),
+            size=DISCOVER_AVATAR_SIZE,
+            name=display_name,
+        )
+        row.add_prefix(avatar)
+    else:
+        row.add_prefix(_play_button(page, channel))
     follow_info = {
         "live": bool(channel.get("live", False)),
         "game": channel.get("game", ""),
@@ -383,16 +397,76 @@ def _build_stream_card(page, stream: dict) -> Gtk.Box:
             stream_follow_info,
         )
     )
-    play_button = Gtk.Button(icon_name="media-playback-start-symbolic")
-    play_button.add_css_class("flat")
-    play_button.set_valign(Gtk.Align.CENTER)
-    play_button.set_tooltip_text(_("Play stream"))
-    play_button.connect("clicked", lambda _b, s=stream: _play(page, s))
-    bottom_row.append(play_button)
+    bottom_row.append(_play_button(page, stream))
     bottom_row.append(_make_menu_button(page, stream))
 
     text_box.append(bottom_row)
     card.append(text_box)
+    return card
+
+
+def _build_compact_stream_card(page, stream: dict) -> Gtk.Box:
+    """Compact stream card used when Discover thumbnails are disabled."""
+    login = stream["login"]
+    card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    card.add_css_class("card")
+    card.add_css_class("compact-stream-card")
+
+    display_name = stream.get("name") or login
+    text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    text_box.set_hexpand(True)
+    text_box.set_valign(Gtk.Align.CENTER)
+
+    name_label = Gtk.Label(
+        label=display_name,
+        xalign=0,
+        ellipsize=Pango.EllipsizeMode.END,
+        lines=1,
+    )
+    name_label.add_css_class("heading")
+    text_box.append(name_label)
+
+    game = stream.get("game") or _("No category")
+    viewers = stream.get("viewers", 0)
+    meta_label = Gtk.Label(
+        label=_("{} — {} viewers").format(game, viewers),
+        xalign=0,
+        wrap=True,
+        wrap_mode=Pango.WrapMode.WORD,
+    )
+    meta_label.add_css_class("dim-label")
+    meta_label.add_css_class("caption")
+    text_box.append(meta_label)
+
+    stream_follow_info = {
+        "live": True,
+        "game": stream.get("game", ""),
+        "title": stream.get("title", ""),
+        "viewers": viewers,
+        "started_at": stream.get("started_at"),
+        "thumbnail_url": stream.get("thumbnail_url", ""),
+    }
+    bottom_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    started_at = stream.get("started_at")
+    uptime_label = Gtk.Label(
+        label=calculate_uptime(started_at) if started_at else "",
+        xalign=0,
+        hexpand=True,
+    )
+    uptime_label.add_css_class("dim-label")
+    uptime_label.add_css_class("caption")
+    bottom_row.append(uptime_label)
+    bottom_row.append(
+        _make_follow_button(page, login, display_name, stream_follow_info)
+    )
+    bottom_row.append(_play_button(page, stream))
+    bottom_row.append(_make_menu_button(page, stream))
+    text_box.append(bottom_row)
+    card.append(text_box)
+
+    title = stream.get("title") or ""
+    if title:
+        card.set_tooltip_text(title)
     return card
 
 
@@ -413,6 +487,25 @@ class _DiscoverBasePage(Adw.NavigationPage):
         self.player = player
         self._destroyed = False
         self._settings = getattr(parent, "settings", None)
+        self._show_profile_pictures = True
+        self._show_discover_thumbnails = True
+        self._display_handler_ids = []
+        if self._settings is not None:
+            self._show_profile_pictures = self._settings.get_boolean(
+                "show-profile-pictures"
+            )
+            self._show_discover_thumbnails = self._settings.get_boolean(
+                "show-discover-stream-thumbnails"
+            )
+            for key in (
+                "show-profile-pictures",
+                "show-discover-stream-thumbnails",
+            ):
+                self._display_handler_ids.append(
+                    self._settings.connect(
+                        f"changed::{key}", self._on_display_settings_changed
+                    )
+                )
         self._languages = self._read_languages()
         self._language_dialog = None
         self._language_button = None
@@ -540,8 +633,28 @@ class _DiscoverBasePage(Adw.NavigationPage):
     def _on_languages_updated(self) -> None:
         """Hook for pages reacting to a language filter change."""
 
+    def _on_display_settings_changed(self, settings, _key) -> None:
+        self._show_profile_pictures = settings.get_boolean(
+            "show-profile-pictures"
+        )
+        self._show_discover_thumbnails = settings.get_boolean(
+            "show-discover-stream-thumbnails"
+        )
+        self._on_display_settings_updated()
+
+    def _on_display_settings_updated(self) -> None:
+        """Hook for pages reacting to profile/thumbnail setting changes."""
+
     def _on_destroy(self, _widget) -> None:
         self._destroyed = True
+        if self._settings is not None:
+            for handler_id in self._display_handler_ids:
+                try:
+                    if self._settings.handler_is_connected(handler_id):
+                        self._settings.disconnect(handler_id)
+                except (TypeError, ValueError):
+                    pass
+            self._display_handler_ids.clear()
         if self._settings is not None and self._language_handler_id is not None:
             try:
                 if self._settings.handler_is_connected(
@@ -629,6 +742,16 @@ class DiscoverPage(_DiscoverBasePage):
         if self._search_text:
             self._render_search()
 
+    def _on_display_settings_updated(self) -> None:
+        if self._search_text:
+            scroll = self._scroll_value()
+            self._render_search()
+            self._restore_scroll_soon(scroll)
+        elif self._games is not None:
+            scroll = self._scroll_value()
+            self._render_categories()
+            self._restore_scroll_soon(scroll)
+
     # ── Top categories ───────────────────────────────────────
 
     def _load_top_games(self, force: bool = False) -> None:
@@ -689,19 +812,20 @@ class DiscoverPage(_DiscoverBasePage):
         row.set_title_lines(1)
         row.add_css_class("action-row")
         row.set_activatable(True)
-        row.add_prefix(
-            build_async_thumbnail(
-                game.get("box_art_url", ""),
-                width=CATEGORY_ART_WIDTH,
-                height=CATEGORY_ART_HEIGHT,
-                fallback_icon="applications-games-symbolic",
-                icon_size=CATEGORY_ART_FALLBACK_ICON_SIZE,
-                expand=False,
-                css_class="thumbnail discover-category-art",
-                fetch_width=CATEGORY_ART_FETCH_WIDTH,
-                fetch_height=CATEGORY_ART_FETCH_HEIGHT,
+        if self._show_profile_pictures:
+            row.add_prefix(
+                build_async_thumbnail(
+                    game.get("box_art_url", ""),
+                    width=CATEGORY_ART_WIDTH,
+                    height=CATEGORY_ART_HEIGHT,
+                    fallback_icon="applications-games-symbolic",
+                    icon_size=CATEGORY_ART_FALLBACK_ICON_SIZE,
+                    expand=False,
+                    css_class="thumbnail discover-category-art",
+                    fetch_width=CATEGORY_ART_FETCH_WIDTH,
+                    fetch_height=CATEGORY_ART_FETCH_HEIGHT,
+                )
             )
-        )
         row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
         row.connect(
             "activated",
@@ -1139,6 +1263,19 @@ class CategoryPage(_DiscoverBasePage):
     def _on_destroyed(self) -> None:
         self._request_gen += 1
 
+    def _on_display_settings_updated(self) -> None:
+        if self._list_box is None or not self._streams:
+            return
+        scroll = self._scroll_value()
+        self._clear_focus()
+        self._remove_show_more()
+        self._remove_loading_row()
+        while child := self._list_box.get_first_child():
+            self._list_box.remove(child)
+        self._shown_count = 0
+        self._reveal_next_streams()
+        self._restore_scroll_soon(scroll)
+
     def _on_refresh_clicked(self, _button) -> None:
         if self._loading:
             return
@@ -1241,7 +1378,10 @@ class CategoryPage(_DiscoverBasePage):
         end = min(start + DISCOVER_PAGE_SIZE, len(self._streams))
         for stream in self._streams[start:end]:
             wrapper = Gtk.ListBoxRow()
-            wrapper.set_child(_build_stream_card(self, stream))
+            if self._show_discover_thumbnails:
+                wrapper.set_child(_build_stream_card(self, stream))
+            else:
+                wrapper.set_child(_build_compact_stream_card(self, stream))
             self._list_box.append(wrapper)
         self._shown_count = end
         self._remove_show_more()
