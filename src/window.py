@@ -641,7 +641,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
     def _handle_quick_play(self, username):
         name = username.strip().lower()
         if name:
-            self.player.play_content(f"twitch.tv/{name}", is_vod=False)
+            self.player.play_content(
+                f"twitch.tv/{name}", is_vod=False, title=name
+            )
 
     # ── Preferences / shortcuts ──────────────────────────────
 

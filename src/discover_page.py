@@ -195,7 +195,7 @@ def _play(page, channel: dict) -> None:
     page.player.play_content(
         f"twitch.tv/{login}",
         is_vod=False,
-        display_name=channel.get("name") or login,
+        title=channel.get("name") or login,
     )
 
 

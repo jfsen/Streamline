@@ -165,7 +165,7 @@ class StreamPlayer:
     def __init__(self, window):
         self.window = window
 
-    def play_content(self, url, is_vod=False, is_clip=False, display_name=None):
+    def play_content(self, url, is_vod=False, is_clip=False, title=None):
         """Play a stream or VOD in the background.
 
         Returns True once the launch request has been queued.  Player
@@ -175,7 +175,7 @@ class StreamPlayer:
         """
         self.window.show_toast(_("Connecting..."), 1)
         settings = self.window.settings
-        title = display_name or url
+        title = title or url
 
         def _worker():
             try:

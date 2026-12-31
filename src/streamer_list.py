@@ -298,7 +298,9 @@ class StreamerRowManager:
 
     def _play_stream(self, streamer: str, display_name: str | None) -> None:
         self.window.player.play_content(
-            f"twitch.tv/{streamer}", is_vod=False, display_name=display_name
+            f"twitch.tv/{streamer}",
+            is_vod=False,
+            title=display_name or streamer,
         )
 
     def _build_avatar_play_button(

@@ -59,6 +59,7 @@ class VODPage(Adw.NavigationPage):
 
         self.parent = parent
         self.streamer = streamer
+        self._display_name = display_name
         self.twitch = twitch
         self.player = player
 
@@ -409,7 +410,10 @@ class VODPage(Adw.NavigationPage):
     def play_vod(self, vod) -> None:
         """Play VOD using streamlink."""
         self.show_toast(_("Connecting..."), 1)
-        self.player.play_content(vod["url"], is_vod=True)
+        title = " — ".join(
+            part for part in (self._display_name, vod.get("title")) if part
+        )
+        self.player.play_content(vod["url"], is_vod=True, title=title or None)
 
     def open_in_browser(self, vod) -> None:
         open_uri_in_browser(

@@ -70,6 +70,7 @@ class ClipPage(Adw.NavigationPage):
 
         self.parent = parent
         self.streamer = streamer
+        self._display_name = display_name
         self.twitch = twitch
         self.player = player
 
@@ -486,7 +487,12 @@ class ClipPage(Adw.NavigationPage):
     def play_clip(self, clip) -> None:
         """Play clip using streamlink."""
         self.show_toast(_("Connecting..."), 1)
-        self.player.play_content(clip["url"], is_vod=True, is_clip=True)
+        title = " — ".join(
+            part for part in (self._display_name, clip.get("title")) if part
+        )
+        self.player.play_content(
+            clip["url"], is_vod=True, is_clip=True, title=title or None
+        )
 
     def open_in_browser(self, clip) -> None:
         open_uri_in_browser(
