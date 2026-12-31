@@ -21,8 +21,7 @@
 
 Durations are seconds unless the name ends in ``_MS`` (milliseconds).
 Pixel sizes are logical pixels.  Chat-specific tunables live in
-``src/chat/config.py``.  API credentials do not belong here; see
-``src/credentials_loader.py`` and ``src/credentials.example.py``.
+``src/chat/config.py``.
 """
 
 # ── Window ──────────────────────────────────────────────────
@@ -32,7 +31,7 @@ MIN_WIDTH = 320
 MIN_HEIGHT = 400
 DEFAULT_WIDTH = 360
 DEFAULT_HEIGHT = 700
-SEARCH_MAX_WIDTH = 520  # search box max width in px
+SEARCH_MAX_WIDTH = 520
 
 # ── Themes ──────────────────────────────────────────────────
 # Builtin themes use Adwaita palettes; custom ones use .css files
