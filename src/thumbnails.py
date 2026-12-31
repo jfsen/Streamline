@@ -39,7 +39,7 @@ from .config import (
     THUMBNAIL_DISPLAY_HEIGHT,
     THUMBNAIL_FALLBACK_ICON_SIZE,
 )
-from .image_cache import image_cache
+from .image_cache import image_cache, is_placeholder_url
 from .widgets import (
     THUMBNAIL_ICON,
     build_thumbnail_fallback,
@@ -176,6 +176,9 @@ def build_async_thumbnail(
     Cached files older than *max_age* seconds are shown immediately while
     a fresh copy downloads in the background.
     """
+    if is_placeholder_url(url):
+        url = ""
+
     container = Gtk.Box()
     if css_class:
         for cls in css_class.split():

@@ -52,6 +52,12 @@ logger = logging.getLogger(__name__)
 _IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
+def is_placeholder_url(url: str) -> bool:
+    """Return True for Twitch's placeholder URL for processing VODs."""
+    lower = (url or "").lower()
+    return "/_404/" in lower or "404_processing_" in lower
+
+
 def resolved_url(url: str, width: int, height: int) -> str:
     """Substitute Twitch's ``{width}``/``{height}`` URL placeholders."""
     w, h = str(width), str(height)
@@ -180,7 +186,7 @@ class ImageCache:
 
     def download(self, url: str, width: int, height: int) -> Path | None:
         """Download *url* synchronously and return its cached path."""
-        if not url:
+        if not url or is_placeholder_url(url):
             return None
         path = self.path_for(url, width, height)
         return path if self._download_to(url, path, width, height) else None
@@ -191,7 +197,7 @@ class ImageCache:
         *callback(path_or_none)* runs on the GLib main loop once the download
         finishes.  Returns the destination path immediately.
         """
-        if not url:
+        if not url or is_placeholder_url(url):
             return None
         path = self.path_for(url, width, height)
         key = str(path)

@@ -49,7 +49,7 @@ from .config import (
     TWITCH_VODS_TIMEOUT_SECONDS,
     VOD_FETCH_LIMIT,
 )
-from .image_cache import image_cache
+from .image_cache import image_cache, is_placeholder_url
 from .twitch_cache import StreamsCache, TokenCache, UserCache
 
 # ── Twitch API endpoints ───────────────────────────────────
@@ -556,6 +556,9 @@ class TwitchAPI:
                 if vod.get("viewable") != "public":
                     filtered += 1
                     continue
+                thumbnail_url = vod.get("thumbnail_url", "")
+                if is_placeholder_url(thumbnail_url):
+                    thumbnail_url = ""
                 formatted_vods.append(
                     {
                         "id": vod["id"],
@@ -564,7 +567,7 @@ class TwitchAPI:
                         "duration": vod["duration"],
                         "created_at": vod["created_at"],
                         "view_count": vod["view_count"],
-                        "thumbnail_url": vod.get("thumbnail_url", ""),
+                        "thumbnail_url": thumbnail_url,
                     }
                 )
 

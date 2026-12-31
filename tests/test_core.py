@@ -963,6 +963,19 @@ class TtlCacheTests(unittest.TestCase):
 
 
 class ImageCacheTests(unittest.TestCase):
+    def test_placeholder_url_detection(self):
+        from src.image_cache import is_placeholder_url
+
+        self.assertTrue(
+            is_placeholder_url(
+                "https://vod-secure.twitch.tv/_404/"
+                "404_processing_%{width}x%{height}.png"
+            )
+        )
+        self.assertFalse(
+            is_placeholder_url("https://static-cdn.jtvnw.net/emote.png")
+        )
+
     def test_cache_key_uses_resolved_url(self):
         from src import paths
         from src.image_cache import path_for
