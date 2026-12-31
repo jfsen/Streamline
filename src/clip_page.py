@@ -486,7 +486,6 @@ class ClipPage(Adw.NavigationPage):
 
     def play_clip(self, clip) -> None:
         """Play clip using streamlink."""
-        self.show_toast(_("Connecting..."), 1)
         title = " — ".join(
             part for part in (self._display_name, clip.get("title")) if part
         )

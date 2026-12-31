@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 13:02+0100\n"
+"POT-Creation-Date: 2026-12-31 22:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -690,10 +690,6 @@ msgstr ""
 msgid "Time range"
 msgstr ""
 
-#: src/clip_page.py:489 src/player.py:176 src/vod_page.py:412
-msgid "Connecting..."
-msgstr ""
-
 #: src/clip_page.ui:6
 msgid "Clips"
 msgstr ""
@@ -1168,6 +1164,10 @@ msgstr ""
 
 #: src/language_dialog.py:165
 msgid "No languages found"
+msgstr ""
+
+#: src/player.py:176
+msgid "Connecting..."
 msgstr ""
 
 #: src/player.py:188 src/player.py:255

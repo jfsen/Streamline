@@ -409,7 +409,6 @@ class VODPage(Adw.NavigationPage):
 
     def play_vod(self, vod) -> None:
         """Play VOD using streamlink."""
-        self.show_toast(_("Connecting..."), 1)
         title = " — ".join(
             part for part in (self._display_name, vod.get("title")) if part
         )
