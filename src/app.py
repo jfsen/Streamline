@@ -88,6 +88,7 @@ class StreamlineApplication(Adw.Application):
             developers=["jfsen"],
             copyright="© 2025 jfsen",
             license_type=Gtk.License.GPL_3_0,
+            issue_url="https://github.com/jfsen/Streamline/issues",
         )
         # Translators: Replace "translator-credits" with your name/username.
         about.set_translator_credits(_("translator-credits"))
