@@ -103,7 +103,7 @@
 
         <child>
           <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Refresh</property>
+            <property name="title" translatable="yes">Refresh and Notifications</property>
             <child>
               <object class="AdwSwitchRow" id="auto_refresh_switch">
                 <property
@@ -126,12 +126,6 @@
                 <property name="visible">False</property>
               </object>
             </child>
-          </object>
-        </child>
-
-        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Notifications</property>
             <child>
               <object class="AdwSwitchRow" id="live_notifications_switch">
                 <property

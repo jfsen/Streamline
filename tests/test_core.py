@@ -194,9 +194,10 @@ class StreamerServiceTests(unittest.TestCase):
 
 class NotificationTests(unittest.TestCase):
     @staticmethod
-    def _settings(global_on=True, muted=None, notify=None):
+    def _settings(global_on=True, muted=None, notify=None, auto_refresh=True):
         return FakeSettings(
             booleans={
+                "auto-refresh": auto_refresh,
                 "live-notifications": global_on,
                 "muted-streamers": list(muted or []),
                 "notify-streamers": list(notify or []),
@@ -223,6 +224,13 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(
             filter_notifiable(settings, ["alice", "Bob", "carol"]),
             ["Bob"],
+        )
+
+    def test_filter_notifiable_requires_auto_refresh(self):
+        settings = self._settings(auto_refresh=False)
+        self.assertEqual(
+            filter_notifiable(settings, ["alice", "Bob"]),
+            [],
         )
 
     def test_toggle_global_on(self):

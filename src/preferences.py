@@ -253,9 +253,9 @@ class StreamlinePreferences(Adw.PreferencesDialog):
         self.custom_quality_row.set_visible(
             settings.get_string("stream-quality") == "Custom"
         )
-        self.auto_refresh_interval_row.set_visible(
-            settings.get_boolean("auto-refresh")
-        )
+        auto_refresh = settings.get_boolean("auto-refresh")
+        self.auto_refresh_interval_row.set_visible(auto_refresh)
+        self.live_notifications_switch.set_sensitive(auto_refresh)
 
     # ── Feedback helper ──────────────────────────────────────
 

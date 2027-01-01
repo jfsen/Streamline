@@ -36,6 +36,8 @@ def should_notify(settings, login: str) -> bool:
 
 def filter_notifiable(settings, logins: list[str]) -> list[str]:
     """Filter *logins* to those whose notifications are currently enabled."""
+    if not settings.get_boolean("auto-refresh"):
+        return []
     if settings.get_boolean("live-notifications"):
         muted = {s.lower() for s in settings.get_strv("muted-streamers")}
         return [s for s in logins if s.lower() not in muted]

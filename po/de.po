@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 18:39+0100\n"
+"POT-Creation-Date: 2027-01-01 23:41+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -128,7 +128,7 @@ msgstr ""
 msgid "Alternating chat background"
 msgstr "Abwechselnder Chat-Hintergrund"
 
-#: data/org.jfsen.Streamline.gschema.xml:57 src/preferences.ui:282
+#: data/org.jfsen.Streamline.gschema.xml:57 src/preferences.ui:276
 msgid "Show alternating background colors on chat messages"
 msgstr "Abwechselnde Hintergrundfarben in Chat-Nachrichten anzeigen"
 
@@ -295,17 +295,17 @@ msgstr "Sicherungsdateien"
 msgid "Text files"
 msgstr "Textdateien"
 
-#: src/chat/chat_window.py:57 src/chat/chat_window.py:103 src/chat/page.py:62
+#: src/chat/chat_window.py:58 src/chat/chat_window.py:104 src/chat/page.py:62
 #, python-brace-format
 msgid "Chat: {}"
 msgstr "Chat: {}"
 
-#: src/chat/chat_window.py:105
+#: src/chat/chat_window.py:106
 msgid "Right-click → Always on Top to pin above other windows"
 msgstr ""
 "Rechtsklick → Immer im Vordergrund, um über anderen Fenstern anzuheften"
 
-#: src/chat/irc_client.py:73 src/preferences.ui:357
+#: src/chat/irc_client.py:73 src/preferences.ui:351
 msgid "Broadcaster"
 msgstr "Broadcaster"
 
@@ -445,16 +445,16 @@ msgstr "Raumstatus"
 msgid "Detach chat"
 msgstr "Chat ausgliedern"
 
-#: src/chat/page.py:400
+#: src/chat/page.py:402
 msgid "Connecting to chat…"
 msgstr "Verbinde mit Chat…"
 
-#: src/chat/page.py:416
+#: src/chat/page.py:418
 #, python-brace-format
 msgid "Reconnecting… (attempt {})"
 msgstr "Verbinde neu… (Versuch {})"
 
-#: src/chat/page.py:426
+#: src/chat/page.py:428
 msgid "Disconnected."
 msgstr "Getrennt."
 
@@ -497,53 +497,53 @@ msgstr "Aus"
 msgid "{n} s"
 msgstr "{n} s"
 
-#: src/cli.py:81
+#: src/cli.py:88
 msgid "Comma-separated Twitch usernames (e.g. shroud,lirik)"
 msgstr "Kommagetrennte Twitch-Benutzernamen (z. B. shroud,lirik)"
 
-#: src/cli.py:86
+#: src/cli.py:93
 msgid "Play a stream"
 msgstr "Einen Stream abspielen"
 
-#: src/cli.py:87
+#: src/cli.py:94
 msgid "Twitch username to watch"
 msgstr "Twitch-Benutzername zum Ansehen"
 
-#: src/cli.py:92
+#: src/cli.py:99
 msgid "Follow one or more streamers"
 msgstr "Einem oder mehreren Streamern folgen"
 
-#: src/cli.py:98
+#: src/cli.py:105
 msgid "Unfollow one or more streamers"
 msgstr "Einem oder mehreren Streamern entfolgen"
 
-#: src/cli.py:104
+#: src/cli.py:111
 msgid "Show status of followed streamers"
 msgstr "Status gefolgter Streamer anzeigen"
 
-#: src/cli.py:112
+#: src/cli.py:119
 msgid "Output in machine-parseable JSON format"
 msgstr "Ausgabe im maschinenlesbaren JSON-Format"
 
-#: src/cli.py:133
+#: src/cli.py:143
 msgid "Watch Twitch streams in your local media player."
 msgstr "Schaue Twitch-Streams in deinem lokalen Mediaplayer."
 
-#: src/cli.py:135
+#: src/cli.py:145
 msgid ""
 "Shortcut:  streamline USERNAME  (equivalent to 'streamline play USERNAME')"
 msgstr ""
 "Kürzel:  streamline BENUTZERNAME  (entspricht 'streamline play BENUTZERNAME')"
 
-#: src/cli.py:146
+#: src/cli.py:156
 msgid "Enable debug logging"
 msgstr "Debug-Protokollierung aktivieren"
 
-#: src/cli.py:148
+#: src/cli.py:158
 msgid "commands"
 msgstr "Befehle"
 
-#: src/cli.py:166
+#: src/cli.py:176
 msgid ""
 "Twitch API credentials not configured.\n"
 "Copy src/credentials.example.py to src/credentials.py and fill in your "
@@ -553,30 +553,30 @@ msgstr ""
 "Kopiere src/credentials.example.py nach src/credentials.py und trage deine "
 "Client ID und dein Client Secret ein."
 
-#: src/cli.py:182
+#: src/cli.py:192
 msgid "No username provided."
 msgstr "Kein Benutzername angegeben."
 
-#: src/cli.py:190
+#: src/cli.py:200
 #, python-brace-format
 msgid "Could not find {} on your system."
 msgstr "{} wurde auf deinem System nicht gefunden."
 
-#: src/cli.py:192
+#: src/cli.py:202
 msgid "No custom player executable configured."
 msgstr "Keine benutzerdefinierte Player-Anwendung konfiguriert."
 
-#: src/cli.py:195
+#: src/cli.py:205
 #, python-brace-format
 msgid "Could not find {} on your system. Please install it."
 msgstr "{} wurde auf deinem System nicht gefunden. Bitte installiere es."
 
-#: src/cli.py:207
+#: src/cli.py:217
 #, python-brace-format
 msgid "Starting stream: {}"
 msgstr "Starte Stream: {}"
 
-#: src/cli.py:217
+#: src/cli.py:227
 msgid ""
 "Streamlink not found. Please install it:\n"
 "  pip install streamlink"
@@ -584,52 +584,52 @@ msgstr ""
 "Streamlink wurde nicht gefunden. Bitte installiere es:\n"
 "  pip install streamlink"
 
-#: src/cli.py:226 src/cli.py:257
+#: src/cli.py:236 src/cli.py:267
 msgid "No usernames provided."
 msgstr "Keine Benutzernamen angegeben."
 
-#: src/cli.py:236 src/cli.py:292
+#: src/cli.py:246 src/cli.py:302
 msgid "Could not reach the Twitch API. Check your internet connection."
 msgstr "Die Twitch-API ist nicht erreichbar. Prüfe deine Internetverbindung."
 
-#: src/cli.py:240
+#: src/cli.py:250
 #, python-brace-format
 msgid "Followed: {}"
 msgstr "Gefolgt: {}"
 
-#: src/cli.py:242
+#: src/cli.py:252
 #, python-brace-format
 msgid "Already followed: {}"
 msgstr "Bereits gefolgt: {}"
 
-#: src/cli.py:245
+#: src/cli.py:255
 #, python-brace-format
 msgid "Not found on Twitch: {}"
 msgstr "Auf Twitch nicht gefunden: {}"
 
-#: src/cli.py:262
+#: src/cli.py:272
 #, python-brace-format
 msgid "Unfollowed: {}"
 msgstr "Entfolgt: {}"
 
-#: src/cli.py:265
+#: src/cli.py:275
 #, python-brace-format
 msgid "Not currently followed: {}"
 msgstr "Derzeit nicht gefolgt: {}"
 
-#: src/cli.py:278
+#: src/cli.py:288
 msgid "No streamers followed yet."
 msgstr "Noch keinen Streamern gefolgt."
 
-#: src/cli.py:313
+#: src/cli.py:323
 msgid "ONLINE"
 msgstr "ONLINE"
 
-#: src/cli.py:328
+#: src/cli.py:338
 msgid "OFFLINE"
 msgstr "OFFLINE"
 
-#: src/cli.py:344
+#: src/cli.py:354
 #, python-brace-format
 msgid "Total: {} online, {} offline (of {} followed)"
 msgstr "Gesamt: {} online, {} offline (von {} gefolgt)"
@@ -659,59 +659,59 @@ msgstr "Letzte 90 Tage"
 msgid "{}'s Clips"
 msgstr "Clips von {}"
 
-#: src/clip_page.py:168
+#: src/clip_page.py:169
 msgid "Loading clips…"
 msgstr "Lade Clips…"
 
-#: src/clip_page.py:209 src/clip_page.py:251 src/clip_page.py:257
+#: src/clip_page.py:210 src/clip_page.py:252 src/clip_page.py:258
 msgid "Error Loading Clips"
 msgstr "Fehler beim Laden der Clips"
 
-#: src/clip_page.py:210 src/vod_page.py:184
+#: src/clip_page.py:211 src/vod_page.py:184
 msgid "Twitch API is not configured."
 msgstr "Die Twitch-API ist nicht konfiguriert."
 
-#: src/clip_page.py:252 src/discover/page_base.py:81 src/vod_page.py:215
+#: src/clip_page.py:253 src/discover/page_base.py:81 src/vod_page.py:215
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 "Keine Internetverbindung. Überprüfe dein Netzwerk und versuche es erneut."
 
-#: src/clip_page.py:271 src/vod_page.py:234 src/window.py:367
+#: src/clip_page.py:272 src/vod_page.py:234 src/window.py:367
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr "Bitte warte {} s vor dem Aktualisieren"
 
-#: src/clip_page.py:285
+#: src/clip_page.py:286
 #, python-brace-format
 msgid "{} views"
 msgstr "{} Aufrufe"
 
-#: src/clip_page.py:292
+#: src/clip_page.py:293
 msgid "Play clip"
 msgstr "Clip abspielen"
 
-#: src/clip_page.py:298
+#: src/clip_page.py:299
 msgid "Open clip in browser"
 msgstr "Clip im Browser öffnen"
 
-#: src/clip_page.py:322
+#: src/clip_page.py:323
 msgid "Untitled clip"
 msgstr "Unbenannter Clip"
 
-#: src/clip_page.py:367
+#: src/clip_page.py:368
 msgid "No clips found"
 msgstr "Keine Clips gefunden"
 
-#: src/clip_page.py:368
+#: src/clip_page.py:369
 msgid "This channel has no clips available"
 msgstr "Dieser Kanal hat keine Clips verfügbar"
 
-#: src/clip_page.py:407 src/discover/category_page.py:262
+#: src/clip_page.py:408 src/discover/category_page.py:264
 #: src/discover/discover_page.py:223 src/vod_page.py:396
 msgid "Show more…"
 msgstr "Mehr anzeigen…"
 
-#: src/clip_page.py:474
+#: src/clip_page.py:475
 msgid "Time range"
 msgstr "Zeitraum"
 
@@ -775,7 +775,7 @@ msgid "Refresh streams"
 msgstr "Streams aktualisieren"
 
 #: src/discover/category_page.py:117 src/discover/discover_page.py:144
-#: src/discover/discover_page.py:326
+#: src/discover/discover_page.py:329
 msgid "Twitch API is not configured"
 msgstr "Die Twitch-API ist nicht konfiguriert"
 
@@ -795,19 +795,19 @@ msgstr "Keine Live-Streams"
 msgid "This category has no live streams right now."
 msgstr "In dieser Kategorie sind derzeit keine Live-Streams."
 
-#: src/discover/category_page.py:221
+#: src/discover/category_page.py:222
 msgid "Could not load streams"
 msgstr "Streams konnten nicht geladen werden"
 
-#: src/discover/category_page.py:222
+#: src/discover/category_page.py:223
 msgid "Failed to load live streams."
 msgstr "Live-Streams konnten nicht geladen werden."
 
-#: src/discover/category_page.py:228
+#: src/discover/category_page.py:229
 msgid "Could not load more streams"
 msgstr "Weitere Streams konnten nicht geladen werden"
 
-#: src/discover/category_page.py:278 src/discover/discover_page.py:528
+#: src/discover/category_page.py:280 src/discover/discover_page.py:531
 msgid "Loading more…"
 msgstr "Lade mehr…"
 
@@ -907,51 +907,51 @@ msgstr "Top-Kategorien"
 msgid "No categories found"
 msgstr "Keine Kategorien gefunden"
 
-#: src/discover/discover_page.py:327
+#: src/discover/discover_page.py:330
 msgid "Add your Twitch credentials to search channels."
 msgstr "Füge deine Twitch-Zugangsdaten hinzu, um Kanäle zu suchen."
 
-#: src/discover/discover_page.py:391
+#: src/discover/discover_page.py:394
 msgid "Searching channels…"
 msgstr "Suche Kanäle…"
 
-#: src/discover/discover_page.py:450
+#: src/discover/discover_page.py:453
 msgid "Could not load more results"
 msgstr "Weitere Ergebnisse konnten nicht geladen werden"
 
-#: src/discover/discover_page.py:454
+#: src/discover/discover_page.py:457
 msgid "Search failed"
 msgstr "Suche fehlgeschlagen"
 
-#: src/discover/discover_page.py:455
+#: src/discover/discover_page.py:458
 msgid "Failed to search channels."
 msgstr "Kanäle konnten nicht durchsucht werden."
 
-#: src/discover/discover_page.py:531
+#: src/discover/discover_page.py:534
 msgid "Show more results"
 msgstr "Weitere Ergebnisse anzeigen"
 
-#: src/discover/discover_page.py:591
+#: src/discover/discover_page.py:594
 msgid "Channels"
 msgstr "Kanäle"
 
-#: src/discover/discover_page.py:593
+#: src/discover/discover_page.py:596
 msgid "Try a different search"
 msgstr "Versuche eine andere Suche"
 
-#: src/discover/discover_page.py:595
+#: src/discover/discover_page.py:598
 msgid "Try a different search or language"
 msgstr "Versuche eine andere Suche oder Sprache"
 
-#: src/discover/discover_page.py:599
+#: src/discover/discover_page.py:602
 msgid "No channels found"
 msgstr "Keine Kanäle gefunden"
 
-#: src/discover/discover_page.py:609 src/streamer_list.py:122
+#: src/discover/discover_page.py:612 src/streamer_list.py:122
 msgid "Online"
 msgstr "Online"
 
-#: src/discover/discover_page.py:610 src/streamer_list.py:136
+#: src/discover/discover_page.py:613 src/streamer_list.py:136
 #: src/streamer_list.py:570
 msgid "Offline"
 msgstr "Offline"
@@ -1097,7 +1097,7 @@ msgstr "Sprachen suchen"
 msgid "No languages found"
 msgstr "Keine Sprachen gefunden"
 
-#: src/discover/page_base.py:107 src/preferences.ui:106 src/window.ui:24
+#: src/discover/page_base.py:107 src/window.ui:24
 msgid "Refresh"
 msgstr "Aktualisieren"
 
@@ -1304,7 +1304,7 @@ msgstr "{} Minuten"
 msgid "Cache cleared"
 msgstr "Cache geleert"
 
-#: src/preferences.py:288 src/preferences.ui:194
+#: src/preferences.py:288 src/preferences.ui:188
 msgid "Export Backup"
 msgstr "Sicherung exportieren"
 
@@ -1326,7 +1326,7 @@ msgstr "Sicherung gespeichert unter {}"
 msgid "Error saving file: {}"
 msgstr "Fehler beim Speichern der Datei: {}"
 
-#: src/preferences.py:318 src/preferences.ui:212 src/window.py:654
+#: src/preferences.py:318 src/preferences.ui:206 src/window.py:654
 msgid "Import Backup"
 msgstr "Sicherung importieren"
 
@@ -1378,7 +1378,7 @@ msgstr "Allen Streamern wird bereits gefolgt"
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: src/preferences.ui:11 src/preferences.ui:268
+#: src/preferences.ui:11 src/preferences.ui:262
 msgid "General"
 msgstr "Allgemein"
 
@@ -1438,6 +1438,10 @@ msgstr "Player für Streams und VODs"
 msgid "Custom Player Command"
 msgstr "Benutzerdefinierter Player-Befehl"
 
+#: src/preferences.ui:106
+msgid "Refresh and Notifications"
+msgstr "Aktualisierung und Benachrichtigungen"
+
 #: src/preferences.ui:112
 msgid "Auto-Refresh"
 msgstr "Automatisch aktualisieren"
@@ -1456,15 +1460,11 @@ msgstr "Intervall"
 msgid "How often to check for live streams"
 msgstr "Wie oft auf Live-Streams geprüft werden soll"
 
-#: src/preferences.ui:134 src/streamer_menu.py:102
-msgid "Notifications"
-msgstr "Benachrichtigungen"
-
-#: src/preferences.ui:140
+#: src/preferences.ui:134
 msgid "Live Notifications"
 msgstr "Live-Benachrichtigungen"
 
-#: src/preferences.ui:144
+#: src/preferences.ui:138
 msgid ""
 "Notify when followed streamers go live. Per-streamer choices in streamer "
 "menus still apply."
@@ -1472,83 +1472,83 @@ msgstr ""
 "Benachrichtigung, wenn gefolgte Streamer live gehen. Die Einstellungen pro "
 "Streamer im Streamer-Menü gelten weiterhin."
 
-#: src/preferences.ui:152
+#: src/preferences.ui:146
 msgid "Quality"
 msgstr "Qualität"
 
-#: src/preferences.ui:158
+#: src/preferences.ui:152
 msgid "Stream Quality"
 msgstr "Stream-Qualität"
 
-#: src/preferences.ui:162
+#: src/preferences.ui:156
 msgid "Higher quality uses more bandwidth"
 msgstr "Höhere Qualität braucht mehr Bandbreite"
 
-#: src/preferences.ui:170
+#: src/preferences.ui:164
 msgid "Custom Quality"
 msgstr "Benutzerdefinierte Qualität"
 
-#: src/preferences.ui:179
+#: src/preferences.ui:173
 msgid "Low Latency Mode"
 msgstr "Niedrige Latenz"
 
-#: src/preferences.ui:183
+#: src/preferences.ui:177
 msgid "Reduces stream delay but may cause buffering on slower connections"
 msgstr ""
 "Reduziert Stream-Verzögerung, kann aber bei langsameren Verbindungen zu "
 "Pufferung führen"
 
-#: src/preferences.ui:191
+#: src/preferences.ui:185
 msgid "Backup"
 msgstr "Sicherung"
 
-#: src/preferences.ui:198
+#: src/preferences.ui:192
 msgid "Save streamers, preferences, and notification overrides"
 msgstr "Streamer, Einstellungen und Benachrichtigungs-Ausnahmen speichern"
 
-#: src/preferences.ui:216
+#: src/preferences.ui:210
 msgid "Restore streamers, preferences, and notification overrides from a file"
 msgstr ""
 "Streamer, Einstellungen und Benachrichtigungs-Ausnahmen aus einer Datei "
 "wiederherstellen"
 
-#: src/preferences.ui:233
+#: src/preferences.ui:227
 msgid "Storage"
 msgstr "Speicher"
 
-#: src/preferences.ui:236 src/preferences.ui:248
+#: src/preferences.ui:230 src/preferences.ui:242
 msgid "Clear Cache"
 msgstr "Cache leeren"
 
-#: src/preferences.ui:240
+#: src/preferences.ui:234
 msgid "Remove cached stream data, metadata and images"
 msgstr "Zwischengespeicherte Stream-Daten, Metadaten und Bilder entfernen"
 
-#: src/preferences.ui:263 src/streamer_menu.py:54
+#: src/preferences.ui:257 src/streamer_menu.py:54
 msgid "Chat"
 msgstr "Chat"
 
-#: src/preferences.ui:272
+#: src/preferences.ui:266
 msgid "Changes apply to newly opened chats"
 msgstr "Änderungen gelten für neu geöffnete Chats"
 
-#: src/preferences.ui:278
+#: src/preferences.ui:272
 msgid "Alternating Background"
 msgstr "Abwechselnder Hintergrund"
 
-#: src/preferences.ui:293
+#: src/preferences.ui:287
 msgid "Disable Emote Animations"
 msgstr "Emote-Animationen deaktivieren"
 
-#: src/preferences.ui:297
+#: src/preferences.ui:291
 msgid "Use static emote images to reduce resource usage"
 msgstr "Statische Emote-Bilder verwenden, um Ressourcen zu schonen"
 
-#: src/preferences.ui:308
+#: src/preferences.ui:302
 msgid "Chat Highlighting"
 msgstr "Chat-Hervorhebung"
 
-#: src/preferences.ui:312
+#: src/preferences.ui:306
 msgid ""
 "Apply tinted backgrounds to certain message types. Changes apply to newly "
 "opened chats"
@@ -1556,39 +1556,39 @@ msgstr ""
 "Eingefärbte Hintergründe für bestimmte Nachrichtentypen anwenden. Änderungen "
 "gelten für neu geöffnete Chats"
 
-#: src/preferences.ui:318
+#: src/preferences.ui:312
 msgid "First Messages"
 msgstr "Erste Nachrichten"
 
-#: src/preferences.ui:322
+#: src/preferences.ui:316
 msgid "Blue tint for a user's first message in the channel"
 msgstr "Blaue Einfärbung für die erste Nachricht eines Nutzers im Kanal"
 
-#: src/preferences.ui:327
+#: src/preferences.ui:321
 msgid "Moderators"
 msgstr "Moderatoren"
 
-#: src/preferences.ui:331
+#: src/preferences.ui:325
 msgid "Green tint for messages from moderators"
 msgstr "Grüne Einfärbung für Nachrichten von Moderatoren"
 
-#: src/preferences.ui:336
+#: src/preferences.ui:330
 msgid "VIPs"
 msgstr "VIPs"
 
-#: src/preferences.ui:340
+#: src/preferences.ui:334
 msgid "Pink tint for messages from VIPs"
 msgstr "Rosa Einfärbung für Nachrichten von VIPs"
 
-#: src/preferences.ui:345
+#: src/preferences.ui:339
 msgid "Partners"
 msgstr "Partner"
 
-#: src/preferences.ui:349
+#: src/preferences.ui:343
 msgid "Purple tint for messages from Partners"
 msgstr "Violette Einfärbung für Nachrichten von Partnern"
 
-#: src/preferences.ui:361
+#: src/preferences.ui:355
 msgid "Red tint for messages from the broadcaster"
 msgstr "Rote Einfärbung für Nachrichten des Broadcasters"
 
@@ -1597,11 +1597,11 @@ msgid "Pinned"
 msgstr "Angeheftet"
 
 #: src/streamer_list.py:233 src/streamer_list.py:244 src/streamer_list.py:459
-#: src/window.py:846
+#: src/window.py:843
 msgid "N/A"
 msgstr "k. A."
 
-#: src/streamer_list.py:234 src/window.py:844
+#: src/streamer_list.py:234 src/window.py:841
 msgid "Unknown"
 msgstr "Unbekannt"
 
@@ -1639,6 +1639,10 @@ msgstr "Als transparentes Overlay öffnen"
 msgid "Show Clips"
 msgstr "Clips anzeigen"
 
+#: src/streamer_menu.py:102
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
 #: src/streamer_menu.py:124 src/streamer_menu.py:164
 msgid "Pin to Top"
 msgstr "Oben anheften"
@@ -1647,27 +1651,27 @@ msgstr "Oben anheften"
 msgid "Unpin from Top"
 msgstr "Nicht mehr anheften"
 
-#: src/theme.py:70
+#: src/theme.py:76
 msgid "System"
 msgstr "System"
 
-#: src/theme.py:71
+#: src/theme.py:77
 msgid "Light"
 msgstr "Hell"
 
-#: src/theme.py:72
+#: src/theme.py:78
 msgid "Dark"
 msgstr "Dunkel"
 
-#: src/theme.py:73
+#: src/theme.py:79
 msgid "Anthracite"
 msgstr "Anthrazit"
 
-#: src/theme.py:74
+#: src/theme.py:80
 msgid "Justin"
 msgstr "Justin"
 
-#: src/theme.py:75
+#: src/theme.py:81
 msgid "Oxide"
 msgstr "Oxide"
 
