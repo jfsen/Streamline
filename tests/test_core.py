@@ -596,6 +596,96 @@ class DiscoverApiTests(unittest.TestCase):
         )
 
 
+class StreamBatchingTests(unittest.TestCase):
+    class _Users:
+        def __init__(self):
+            self.cache = {}
+            self.merge_calls = 0
+
+        def merge(self, updates):
+            self.merge_calls += 1
+            self.cache.update(updates)
+
+    def _api(self, online_logins):
+        from src.api import TwitchAPI
+
+        api = TwitchAPI.__new__(TwitchAPI)
+        api._fetch_lock = threading.RLock()
+        api._users = self._Users()
+        api._streams = mock.Mock()
+        api._streams.get.return_value = (None, 0)
+        online_logins = set(online_logins)
+
+        def request(_method, url, params=None, timeout=None):
+            if url.endswith("/users"):
+                data = [
+                    {
+                        "login": login,
+                        "id": f"id-{login}",
+                        "display_name": login.title(),
+                        "profile_image_url": "https://img/avatar.png",
+                    }
+                    for _key, login in params
+                ]
+                return FakeResponse({"data": data})
+            if url.endswith("/streams"):
+                data = [
+                    {
+                        "user_id": f"id-{login}",
+                        "user_login": login,
+                        "user_name": login.title(),
+                        "game_name": "Game",
+                        "title": "Live",
+                        "viewer_count": 10,
+                        "started_at": "2026-01-01T00:00:00Z",
+                        "thumbnail_url": "",
+                    }
+                    for _key, login in params
+                    if login in online_logins
+                ]
+                return FakeResponse({"data": data})
+            raise AssertionError(url)
+
+        api._request_with_auth = mock.Mock(side_effect=request)
+        return api
+
+    def test_users_batches_over_100(self):
+        api = self._api(set())
+        logins = [f"user{i}" for i in range(250)]
+        api.get_users(logins)
+        self.assertEqual(api._request_with_auth.call_count, 3)
+        batch_sizes = [
+            len(call.kwargs["params"])
+            for call in api._request_with_auth.call_args_list
+        ]
+        self.assertEqual(batch_sizes, [100, 100, 50])
+        self.assertEqual(len(api._users.cache), 250)
+        self.assertEqual(api._users.merge_calls, 1)
+
+    def test_streams_fetch_batches_over_100_and_merges_results(self):
+        online = {f"user{i}" for i in range(0, 250, 10)}
+        api = self._api(online)
+        logins = [f"user{i}" for i in range(250)]
+        online_result, offline_result, info = api.get_streams(logins)
+        self.assertEqual(api._request_with_auth.call_count, 6)
+        stream_calls = [
+            call
+            for call in api._request_with_auth.call_args_list
+            if call.args[1].endswith("/streams")
+        ]
+        self.assertEqual(
+            [len(call.kwargs["params"]) for call in stream_calls],
+            [100, 100, 50],
+        )
+        self.assertEqual(set(online_result), online)
+        self.assertEqual(len(online_result), 25)
+        self.assertEqual(len(offline_result), 225)
+        self.assertEqual(set(info), online)
+        self.assertFalse(set(online_result) & set(offline_result))
+        self.assertEqual(api._users.merge_calls, 2)
+        api._streams.save.assert_called_once()
+
+
 class ClipApiTests(unittest.TestCase):
     @staticmethod
     def _api():

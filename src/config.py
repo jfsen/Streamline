@@ -68,7 +68,7 @@ TWITCH_USERS_TIMEOUT_SECONDS = 10
 TWITCH_VODS_TIMEOUT_SECONDS = 15
 TWITCH_CLIPS_TIMEOUT_SECONDS = 15
 TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS = 3600
-TWITCH_USERS_BATCH_SIZE = 100  # Helix maximum per /users request
+TWITCH_USERS_BATCH_SIZE = 100  # Helix maximum logins per /users or /streams request
 
 # ── Caching and refresh ─────────────────────────────────────
 # Allowed auto-refresh intervals, retry delay and cache lifetimes.

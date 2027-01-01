@@ -281,6 +281,7 @@ class TwitchAPI:
             online_streamers: list[str] = []
             offline_streamers: list[str] = []
             streamer_info: dict[str, dict] = {}
+            user_updates: dict[str, dict] = {}
             online_set: set[str] = set()
 
             try:
@@ -297,7 +298,6 @@ class TwitchAPI:
                         timeout=TWITCH_STREAMS_TIMEOUT_SECONDS,
                     )
                     data = response.json()
-                    user_updates = {}
                     for stream in data.get("data", []):
                         login = stream["user_login"]
                         online_streamers.append(login)
@@ -313,14 +313,15 @@ class TwitchAPI:
                             "started_at": stream["started_at"],
                             "thumbnail_url": stream.get("thumbnail_url", ""),
                         }
-                    if user_updates:
-                        self._users.merge(user_updates)
                     offline_streamers.extend(
                         login for login in batch if login not in online_set
                     )
             except requests.exceptions.RequestException as e:
                 logger.error("API request failed: %s", str(e))
                 raise
+
+            if user_updates:
+                self._users.merge(user_updates)
 
             logger.info(
                 "Completed in %.2fs - %s online, %s offline",
@@ -492,6 +493,7 @@ class TwitchAPI:
             if not uncached:
                 return
 
+            updates: dict[str, dict] = {}
             try:
                 for i in range(0, len(uncached), TWITCH_USERS_BATCH_SIZE):
                     batch = uncached[
@@ -504,23 +506,29 @@ class TwitchAPI:
                         timeout=TWITCH_USERS_TIMEOUT_SECONDS,
                     )
                     users = response.json().get("data", [])
-                    updates = {
-                        user["login"]: {
-                            "id": user["id"],
-                            "name": user["display_name"],
-                            "profile_image_url": user.get("profile_image_url", ""),
+                    updates.update(
+                        {
+                            user["login"]: {
+                                "id": user["id"],
+                                "name": user["display_name"],
+                                "profile_image_url": user.get(
+                                    "profile_image_url", ""
+                                ),
+                            }
+                            for user in users
                         }
-                        for user in users
-                    }
-                    self._users.merge(updates)
+                    )
                     logger.debug(
-                        "Cached user info for %s/%s logins in batch",
+                        "Fetched user info for %s/%s logins in batch",
                         len(users),
                         len(batch),
                     )
             except requests.exceptions.RequestException as e:
                 logger.error("Failed to fetch users batch: %s", str(e))
                 raise
+            finally:
+                if updates:
+                    self._users.merge(updates)
 
     def get_user_vods(self, username, limit=VOD_FETCH_LIMIT):
         """Get recent public VODs for *username*."""
