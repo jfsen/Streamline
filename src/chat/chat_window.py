@@ -66,9 +66,6 @@ class ChatWindow(Adw.Window):
         self._header_hide_timeout = None
         self._cleaned_up = False
 
-        label = "overlay" if overlay else "detached"
-        logger.info("Creating %s chat window for #%s", label, streamer)
-
         if transient_for:
             self.set_transient_for(transient_for)
         if overlay:

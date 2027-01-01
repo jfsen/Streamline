@@ -59,7 +59,6 @@ def _load_cache(source: str, identifier: str, prefer_static: bool = False):
         age = datetime.now(timezone.utc) - datetime.fromisoformat(data["ts"])
         scope = "global" if identifier == "global" else "channel"
         if age.total_seconds() > EMOTE_CACHE_TTL[source][scope]:
-            logger.debug("Cache expired: %s/%s", source, identifier)
             return None
         emotes = data["emotes"]
         if not isinstance(emotes, dict):
@@ -68,7 +67,6 @@ def _load_cache(source: str, identifier: str, prefer_static: bool = False):
         if emotes and isinstance(next(iter(emotes.values())), str):
             logger.debug("Invalidating old-format cache: %s/%s", source, identifier)
             return None
-        logger.debug("Cache hit: %s/%s (%s emotes)", source, identifier, len(emotes))
         return emotes
     except (KeyError, TypeError, ValueError) as exc:
         logger.debug("Corrupt emote cache %s/%s: %s", source, identifier, exc)
@@ -107,22 +105,26 @@ def _fetch_json(url: str, is_global: bool = False):
         return None
 
 
-def _fetch_emotes(source, identifier, url, parse_fn, prefer_static, is_global):
-    """Load an emote set from cache or fetch + cache it."""
+def _fetch_emotes(
+    source, identifier, url, parse_fn, prefer_static, is_global
+):
+    """Load an emote set from cache or fetch + cache it.
+
+    Returns ``(emotes, fetched_from_network)``.
+    """
     cached = _load_cache(source, identifier, prefer_static)
     if cached is not None:
-        return cached
-    logger.debug("Cache miss: %s/%s, fetching", source, identifier)
+        return cached, False
     data = _fetch_json(url, is_global=is_global)
     if data is None:
-        return {}  # API error — don't overwrite any existing cache
+        return {}, True  # API error — don't overwrite any existing cache
     try:
         emotes = parse_fn(data, prefer_static)
     except (KeyError, TypeError, AttributeError) as exc:
         logger.warning("Unexpected %s emote payload: %s", source, exc)
-        return {}
+        return {}, True
     _save_cache(source, identifier, emotes, prefer_static)
-    return emotes
+    return emotes, True
 
 
 # ── Provider parsers ────────────────────────────────────────
@@ -300,7 +302,7 @@ class ThirdPartyEmotes:
                 ]
             )
 
-        results: list[dict] = [{} for _ in jobs]
+        results: list[tuple[dict, bool]] = [({}, False) for _ in jobs]
 
         def _run(index: int, job) -> None:
             try:
@@ -319,14 +321,18 @@ class ThirdPartyEmotes:
             thread.join()
 
         merged: dict[str, dict] = {}
-        for result in results:
+        fetched = 0
+        for result, was_fetched in results:
             merged.update(result)
+            fetched += int(was_fetched)
         self._emotes = merged
         self._trie = build_trie(merged)
         logger.debug(
-            "Loaded %s third-party emotes for %s",
+            "Loaded %s third-party emotes for %s (%s/%s sets fetched)",
             len(merged),
             self._user_id or "global-only",
+            fetched,
+            len(jobs),
         )
 
     def find_emotes(self, text: str) -> list[dict]:

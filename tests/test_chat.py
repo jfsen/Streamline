@@ -288,9 +288,15 @@ class EmoteProviderTests(unittest.TestCase):
 
     def test_load_merges_in_priority_order(self):
         def fake_fetch(source, identifier, url, parse_fn, prefer_static, is_global):
-            return {
-                "same": {"url": f"{source}-{identifier}", "source": source.upper()}
-            }
+            return (
+                {
+                    "same": {
+                        "url": f"{source}-{identifier}",
+                        "source": source.upper(),
+                    }
+                },
+                False,
+            )
 
         with mock.patch.object(tpe, "_fetch_emotes", side_effect=fake_fetch):
             emotes = ThirdPartyEmotes("42")

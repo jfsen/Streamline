@@ -212,7 +212,6 @@ class TwitchChat:
         while self._running:
             try:
                 self._sock = socket.create_connection((IRC_HOST, IRC_PORT), timeout=10)
-                logger.info("IRC socket connected to %s:%s", IRC_HOST, IRC_PORT)
                 self._sock.settimeout(PING_CHECK_INTERVAL)
                 self._send_raw("PASS", "justinfan12345")
                 self._send_raw("NICK", "justinfan12345")
