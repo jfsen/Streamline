@@ -40,11 +40,8 @@ streamline_sources = [
     'config.py',
     'credentials_loader.py',
     'dialogs.py',
-    'discover_page.py',
-    'discover_service.py',
     'formatting.py',
     'image_cache.py',
-    'language_dialog.py',
     'main.py',
     'notifications.py',
     'paths.py',
@@ -72,6 +69,12 @@ install_data(streamline_sources, install_dir: moduledir)
 
 install_subdir(
     'chat',
+    install_dir: moduledir,
+    exclude_directories: ['__pycache__'],
+)
+
+install_subdir(
+    'discover',
     install_dir: moduledir,
     exclude_directories: ['__pycache__'],
 )

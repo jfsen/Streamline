@@ -17,9 +17,12 @@ src/clip_page.py
 src/clip_page.ui
 src/config.py
 src/dialogs.py
-src/discover_page.py
+src/discover/category_page.py
+src/discover/channel_widgets.py
+src/discover/discover_page.py
+src/discover/language_filter.py
+src/discover/page_base.py
 src/formatting.py
-src/language_dialog.py
 src/main.py
 src/player.py
 src/preferences.py

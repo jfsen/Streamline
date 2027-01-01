@@ -1,4 +1,4 @@
-# discover_service.py
+# data_service.py
 #
 # Copyright 2025 jfsen
 #
@@ -26,9 +26,9 @@ import threading
 from pathlib import Path
 from time import time
 
-from . import paths
-from .cache import JsonTtlCache, MemoryTtlCache, clear_directory
-from .config import (
+from .. import paths
+from ..cache import JsonTtlCache, MemoryTtlCache, clear_directory
+from ..config import (
     DISCOVER_CACHE_MAX_AGE_SECONDS,
     DISCOVER_CATEGORY_STREAMS_TTL_SECONDS,
     DISCOVER_FETCH_LIMIT,

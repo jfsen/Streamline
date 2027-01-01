@@ -90,7 +90,7 @@ class CacheTests(unittest.TestCase):
 
 class LanguageDataTests(unittest.TestCase):
     def test_supported_languages_have_native_names(self):
-        from src.language_dialog import LANGUAGE_NAMES, SUPPORTED_LANGUAGES
+        from src.discover.language_filter import LANGUAGE_NAMES, SUPPORTED_LANGUAGES
 
         codes = []
         for code, name, native in SUPPORTED_LANGUAGES:
@@ -845,7 +845,7 @@ class FakeDiscoverTwitch:
 
 class DiscoverServiceTests(unittest.TestCase):
     def test_top_games_disk_cache_and_force(self):
-        from src.discover_service import DiscoverService
+        from src.discover import DiscoverService
 
         with tempfile.TemporaryDirectory() as tmp:
             twitch = FakeDiscoverTwitch()
@@ -866,7 +866,7 @@ class DiscoverServiceTests(unittest.TestCase):
             self.assertEqual(twitch.top_calls, [2, 2])
 
     def test_search_cache_is_normalized_bounded_and_clearable(self):
-        from src.discover_service import DiscoverService
+        from src.discover import DiscoverService
 
         with tempfile.TemporaryDirectory() as tmp:
             twitch = FakeDiscoverTwitch()
@@ -889,7 +889,7 @@ class DiscoverServiceTests(unittest.TestCase):
             self.assertEqual(len(twitch.search_calls), 3)
 
     def test_category_streams_disk_cache_pagination_and_force(self):
-        from src.discover_service import DiscoverService
+        from src.discover import DiscoverService
 
         with tempfile.TemporaryDirectory() as tmp:
             twitch = FakeDiscoverTwitch()
@@ -922,7 +922,7 @@ class DiscoverServiceTests(unittest.TestCase):
             self.assertEqual(len(twitch.stream_calls), 3)
 
     def test_category_streams_language_filter_and_cache(self):
-        from src.discover_service import DiscoverService
+        from src.discover import DiscoverService
 
         with tempfile.TemporaryDirectory() as tmp:
             twitch = FakeDiscoverTwitch()
@@ -1038,7 +1038,7 @@ class TtlCacheTests(unittest.TestCase):
             self.assertIsNone(cache.age())
 
     def test_discover_category_cache_age_tracks_languages(self):
-        from src.discover_service import DiscoverService
+        from src.discover import DiscoverService
 
         with tempfile.TemporaryDirectory() as tmp:
             service = DiscoverService(cache_dir=Path(tmp))

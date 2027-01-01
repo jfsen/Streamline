@@ -48,8 +48,7 @@ from .config import (
 )
 from .credentials_loader import load_twitch_credentials
 from .dialogs import StreamlineDialogs
-from .discover_page import CategoryPage, DiscoverPage
-from .discover_service import DiscoverService
+from .discover import CategoryPage, DiscoverPage, DiscoverService
 from .image_cache import image_cache
 from .paths import APP_ID, cache_dir
 from .player import (

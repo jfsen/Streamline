@@ -1,4 +1,4 @@
-# language_dialog.py
+# language_filter.py
 #
 # Copyright 2025 jfsen
 #
