@@ -135,7 +135,7 @@ git clone https://github.com/jfsen/Streamline.git
 cd Streamline
 meson setup builddir --prefix=/usr
 meson compile -C builddir
-sudo meson install -C builddir
+sudo meson install -C builddir --no-rebuild
 ```
 
 For a per-user install, use `--prefix=~/.local` instead of `--prefix=/usr` and
@@ -145,16 +145,6 @@ omit `sudo`.
 
 ```bash
 sudo ninja -C builddir uninstall
-```
-
-#### Tests
-
-The pure logic (CLI parsing/exit codes, follow/unfollow service, IRC
-message parsing, emote matching, formatting, disk caches) is covered by
-standard-library `unittest` suites that need no display:
-
-```bash
-python3 -m unittest discover -s tests
 ```
 
 ## Keyboard shortcuts
