@@ -21,6 +21,7 @@
 
 import gettext
 import logging
+from dataclasses import dataclass
 
 import gi
 
@@ -49,39 +50,38 @@ def ensure_app_css(display) -> None:
     )
 
 
-# Builtin themes use Adwaita palettes; custom themes use CSS files
-# bundled in the GResource.  To add a new custom theme:
-#   1. Create its .css file in src/css/
-#   2. Add it to src/streamline.gresource.xml
-#   3. Append its key to _CUSTOM_THEME_KEYS below
-# The preferences combo is built from THEME_KEYS.  Display labels are
-# looked up in _THEME_LABELS, falling back to a title-cased key.
-_BUILTIN_THEME_KEYS = ("system", "light", "dark")
-_CUSTOM_THEME_KEYS = ("anthracite", "justin", "oxide")
-THEME_KEYS = [*_BUILTIN_THEME_KEYS, *_CUSTOM_THEME_KEYS]
-
 _RESOURCE_PREFIX = "/" + APP_ID.replace(".", "/") + "/css"
-THEME_CSS = {
-    k: f"{_RESOURCE_PREFIX}/{k}.css" for k in _CUSTOM_THEME_KEYS
-}
 
 
-_THEME_LABELS = {
-    "system": _("System"),
-    "light": _("Light"),
-    "dark": _("Dark"),
-    "anthracite": _("Anthracite"),
-    "justin": _("Justin"),
-    "oxide": _("Oxide"),
-}
+@dataclass(frozen=True)
+class Theme:
+    """One selectable theme: key, label, Adwaita scheme and optional CSS."""
+
+    key: str
+    label: str
+    color_scheme: Adw.ColorScheme
+    has_css: bool = False
+
+    @property
+    def css_resource(self) -> str | None:
+        if not self.has_css:
+            return None
+        return f"{_RESOURCE_PREFIX}/{self.key}.css"
 
 
-def theme_label(key: str) -> str:
-    """Return the display label for a theme key."""
-    label = _THEME_LABELS.get(key)
-    if label is not None:
-        return label
-    return key.replace("_", " ").replace("-", " ").title()
+# Single source of truth for themes.  Builtin themes use Adwaita palettes;
+# custom themes force dark and layer their CSS file from src/css/ (which
+# must also be listed in streamline.gresource.xml).
+THEMES = (
+    Theme("system", _("System"), Adw.ColorScheme.DEFAULT),
+    Theme("light", _("Light"), Adw.ColorScheme.FORCE_LIGHT),
+    Theme("dark", _("Dark"), Adw.ColorScheme.FORCE_DARK),
+    Theme("anthracite", _("Anthracite"), Adw.ColorScheme.FORCE_DARK, True),
+    Theme("justin", _("Justin"), Adw.ColorScheme.FORCE_DARK, True),
+    Theme("oxide", _("Oxide"), Adw.ColorScheme.FORCE_DARK, True),
+)
+THEME_KEYS = [theme.key for theme in THEMES]
+_THEMES_BY_KEY = {theme.key: theme for theme in THEMES}
 
 
 class ThemeManager:
@@ -95,8 +95,8 @@ class ThemeManager:
 
     def apply(self):
         """Apply the current theme from GSettings."""
-        theme = self._settings.get_string("theme")
-        logger.debug("Applying theme: %s", theme)
+        key = self._settings.get_string("theme")
+        logger.debug("Applying theme: %s", key)
 
         display = self._window.get_display()
         if self._provider is not None:
@@ -104,16 +104,10 @@ class ThemeManager:
                 Gtk.StyleContext.remove_provider_for_display(display, self._provider)
             self._provider = None
 
-        if theme in THEME_CSS:
-            self._style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-            if display is not None:
-                self._provider = self._load_css(display, THEME_CSS[theme])
-        elif theme == "light":
-            self._style_manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
-        elif theme == "dark":
-            self._style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-        else:
-            self._style_manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
+        theme = _THEMES_BY_KEY.get(key, THEMES[0])
+        self._style_manager.set_color_scheme(theme.color_scheme)
+        if theme.css_resource and display is not None:
+            self._provider = self._load_css(display, theme.css_resource)
 
     @staticmethod
     def _load_css(display, resource_path):

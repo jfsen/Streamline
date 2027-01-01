@@ -34,7 +34,7 @@ from .config import (
     PLAYER_KEYS,
     QUALITY_KEYS,
 )
-from .theme import THEME_KEYS, theme_label
+from .theme import THEME_KEYS, THEMES
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -96,7 +96,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             Gtk.StringList.new([_("High"), _("Medium"), _("Low"), _("Custom")])
         )
         self.theme_row.set_model(
-            Gtk.StringList.new([theme_label(k) for k in THEME_KEYS])
+            Gtk.StringList.new([theme.label for theme in THEMES])
         )
         self.auto_refresh_interval_row.set_model(
             Gtk.StringList.new(
