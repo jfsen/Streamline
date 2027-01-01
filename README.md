@@ -20,16 +20,12 @@ Streamline is a GTK4/libadwaita application that lets you follow your favorite T
 
 ## Features
 
-- **Follow streamers** — Add and unfollow Twitch streamers with a simple dialog
 - **Live status** — See who's online and who's offline at a glance
-- **Stream playback** — Watch live streams via Streamlink with mpv, VLC, or any custom player
+- **Stream playback** — Watch live streams via Streamlink with mpv or VLC
 - **VOD browser** — Browse and play past broadcasts (VODs) from followed channels
 - **Clips** — Browse and play recent clips from followed channels
 - **Discover** — Browse top Twitch categories, search channels, and watch live streams without following them first
 - **Chat** — Place a chat window next to the stream to see how people react
-- **Quick Play** — Watch a one-off stream without following the channel
-- **Quality presets** — Choose from High, Medium, Low, or set a custom quality string
-- **Backup** — Save streamers, preferences, and notification overrides to a JSON file
 
 ## Screenshots
 
@@ -49,7 +45,7 @@ flatpak install ./org.jfsen.Streamline.flatpak
 ```
 
 The Flatpak bundles all dependencies including Streamlink — only a media
-player (mpv, VLC, or similar) is needed on the host system.
+player (mpv or VLC recommended) is needed on the host system.
 
 #### Building the Flatpak from source
 
@@ -168,10 +164,8 @@ All preferences are available under **Preferences** (<kbd>Ctrl</kbd>+<kbd>,</kbd
 - **Stream quality** — High, Medium, Low, or Custom.
   When set to *Custom*, you can enter a [Streamlink stream type](https://streamlink.github.io/cli.html#cmdoption-stream-types) string.
   Examples: `best` (default), `1080p60`, `720p,720p60`, `audio_only`, `worst`.
-- **Theme** — System, Light, Dark, Anthracite, Justin, Oxide
 - **Low latency** — Toggle low-latency stream playback.
   May cause issues on slow connections.
-- **Chat** — Toggle alternating message backgrounds, animated emotes and message highlights
 
 ## License
 
