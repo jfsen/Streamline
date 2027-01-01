@@ -4,6 +4,7 @@ src/__pycache__/
 src/chat/__pycache__/
 po/de.po~
 src/credentials.py
+.ruff_cache/
 _build/
 builddir/
 build-flatpak/
