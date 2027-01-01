@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:41+0100\n"
+"POT-Creation-Date: 2027-01-01 23:49+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -193,12 +193,15 @@ msgstr ""
 "verfügbar"
 
 #: data/org.jfsen.Streamline.gschema.xml:103
-msgid "Show VOD thumbnails"
-msgstr "VOD-Vorschaubilder anzeigen"
+msgid "Show VOD and clip thumbnails"
+msgstr "VOD- und Clip-Vorschaubilder anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:105
-msgid "Display thumbnail previews for VODs as cards instead of a plain list"
-msgstr "Vorschaubilder für VODs als Karten statt als einfache Liste anzeigen"
+msgid ""
+"Display thumbnail previews for VODs and clips as cards instead of plain lists"
+msgstr ""
+"Vorschaubilder für VODs und Clips als Karten statt als einfache Listen "
+"anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:109
 msgid "Show stream thumbnails"
@@ -209,12 +212,14 @@ msgid "Display live preview thumbnails for online streams as cards"
 msgstr "Live-Vorschaubilder für Online-Streams als Karten anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:115
-msgid "Show Discover stream thumbnails"
-msgstr "Stream-Vorschaubilder in Entdecken anzeigen"
+msgid "Show Discover images"
+msgstr "Bilder in Entdecken anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:117
-msgid "Display live preview thumbnails for streams on Discover category pages"
-msgstr "Live-Vorschaubilder für Streams in den Entdecken-Kategorien anzeigen"
+msgid ""
+"Display category images, stream thumbnails, and profile pictures in Discover"
+msgstr ""
+"Kategoriebilder, Stream-Vorschaubilder und Profilbilder in Entdecken anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:121
 msgid "Auto-refresh"
@@ -659,59 +664,59 @@ msgstr "Letzte 90 Tage"
 msgid "{}'s Clips"
 msgstr "Clips von {}"
 
-#: src/clip_page.py:169
+#: src/clip_page.py:197
 msgid "Loading clips…"
 msgstr "Lade Clips…"
 
-#: src/clip_page.py:210 src/clip_page.py:252 src/clip_page.py:258
+#: src/clip_page.py:238 src/clip_page.py:280 src/clip_page.py:286
 msgid "Error Loading Clips"
 msgstr "Fehler beim Laden der Clips"
 
-#: src/clip_page.py:211 src/vod_page.py:184
+#: src/clip_page.py:239 src/vod_page.py:184
 msgid "Twitch API is not configured."
 msgstr "Die Twitch-API ist nicht konfiguriert."
 
-#: src/clip_page.py:253 src/discover/page_base.py:81 src/vod_page.py:215
+#: src/clip_page.py:281 src/discover/page_base.py:81 src/vod_page.py:215
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 "Keine Internetverbindung. Überprüfe dein Netzwerk und versuche es erneut."
 
-#: src/clip_page.py:272 src/vod_page.py:234 src/window.py:367
+#: src/clip_page.py:300 src/vod_page.py:234 src/window.py:367
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr "Bitte warte {} s vor dem Aktualisieren"
 
-#: src/clip_page.py:286
+#: src/clip_page.py:314
 #, python-brace-format
 msgid "{} views"
 msgstr "{} Aufrufe"
 
-#: src/clip_page.py:293
+#: src/clip_page.py:321
 msgid "Play clip"
 msgstr "Clip abspielen"
 
-#: src/clip_page.py:299
+#: src/clip_page.py:327
 msgid "Open clip in browser"
 msgstr "Clip im Browser öffnen"
 
-#: src/clip_page.py:323
+#: src/clip_page.py:351 src/clip_page.py:380
 msgid "Untitled clip"
 msgstr "Unbenannter Clip"
 
-#: src/clip_page.py:368
+#: src/clip_page.py:413
 msgid "No clips found"
 msgstr "Keine Clips gefunden"
 
-#: src/clip_page.py:369
+#: src/clip_page.py:414
 msgid "This channel has no clips available"
 msgstr "Dieser Kanal hat keine Clips verfügbar"
 
-#: src/clip_page.py:408 src/discover/category_page.py:264
+#: src/clip_page.py:460 src/discover/category_page.py:264
 #: src/discover/discover_page.py:223 src/vod_page.py:396
 msgid "Show more…"
 msgstr "Mehr anzeigen…"
 
-#: src/clip_page.py:475
+#: src/clip_page.py:527
 msgid "Time range"
 msgstr "Zeitraum"
 
@@ -1077,7 +1082,7 @@ msgid "Chinese"
 msgstr "Chinesisch"
 
 #: src/discover/language_filter.py:85 src/discover/language_filter.py:95
-#: src/discover/page_base.py:166
+#: src/discover/page_base.py:160
 msgid "Languages"
 msgstr "Sprachen"
 
@@ -1101,7 +1106,7 @@ msgstr "Keine Sprachen gefunden"
 msgid "Refresh"
 msgstr "Aktualisieren"
 
-#: src/discover/page_base.py:165
+#: src/discover/page_base.py:159
 #, python-brace-format
 msgid "Languages: {}"
 msgstr "Sprachen: {}"
@@ -1407,20 +1412,22 @@ msgid "Show live preview thumbnails for online streams as cards"
 msgstr "Live-Vorschaubilder für Online-Streams als Karten anzeigen"
 
 #: src/preferences.ui:55
-msgid "Discover Stream Thumbnails"
-msgstr "Stream-Vorschaubilder in Entdecken"
+msgid "Discover Images"
+msgstr "Bilder in Entdecken"
 
 #: src/preferences.ui:59
-msgid "Show live preview thumbnails for streams on Discover category pages"
-msgstr "Live-Vorschaubilder für Streams in den Entdecken-Kategorien anzeigen"
+msgid ""
+"Show category images, stream thumbnails, and profile pictures in Discover"
+msgstr ""
+"Kategoriebilder, Stream-Vorschaubilder und Profilbilder in Entdecken anzeigen"
 
 #: src/preferences.ui:67
-msgid "VOD Thumbnails"
-msgstr "VOD-Vorschaubilder"
+msgid "VOD and Clip Thumbnails"
+msgstr "VOD- und Clip-Vorschaubilder"
 
 #: src/preferences.ui:71
-msgid "Show thumbnail previews for VODs"
-msgstr "Vorschaubilder für VODs anzeigen"
+msgid "Show thumbnail previews for VODs and clips"
+msgstr "Vorschaubilder für VODs und Clips anzeigen"
 
 #: src/preferences.ui:79
 msgid "Player"

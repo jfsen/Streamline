@@ -195,7 +195,7 @@ class CategoryPage(DiscoverBasePage):
         end = min(start + DISCOVER_PAGE_SIZE, len(self._streams))
         for stream in self._streams[start:end]:
             wrapper = Gtk.ListBoxRow()
-            if self._show_discover_thumbnails:
+            if self._show_discover_images:
                 wrapper.set_child(build_stream_card(self, stream))
             else:
                 wrapper.set_child(build_compact_stream_card(self, stream))

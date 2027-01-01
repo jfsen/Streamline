@@ -48,27 +48,27 @@
               </object>
             </child>
             <child>
-              <object class="AdwSwitchRow" id="discover_stream_thumbnails_switch">
+              <object class="AdwSwitchRow" id="discover_images_switch">
                 <property
                                     name="title"
                                     translatable="yes"
-                                >Discover Stream Thumbnails</property>
+                                >Discover Images</property>
                 <property
                                     name="subtitle"
                                     translatable="yes"
-                                >Show live preview thumbnails for streams on Discover category pages</property>
+                                >Show category images, stream thumbnails, and profile pictures in Discover</property>
               </object>
             </child>
             <child>
-              <object class="AdwSwitchRow" id="vod_thumbnails_switch">
+              <object class="AdwSwitchRow" id="vod_clip_thumbnails_switch">
                 <property
                                     name="title"
                                     translatable="yes"
-                                >VOD Thumbnails</property>
+                                >VOD and Clip Thumbnails</property>
                 <property
                                     name="subtitle"
                                     translatable="yes"
-                                >Show thumbnail previews for VODs</property>
+                                >Show thumbnail previews for VODs and clips</property>
               </object>
             </child>
           </object>

@@ -209,7 +209,7 @@ def make_channel_row(page, channel: dict) -> Adw.ActionRow:
         row.set_tooltip_text(title_text)
 
     display_name = channel.get("name") or login
-    if page._show_profile_pictures:
+    if page._show_discover_images:
         avatar = build_async_avatar(
             channel.get("profile_image_url", ""),
             size=DISCOVER_AVATAR_SIZE,

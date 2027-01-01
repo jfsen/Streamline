@@ -194,7 +194,7 @@ class DiscoverPage(DiscoverBasePage):
         row.set_title_lines(1)
         row.add_css_class("action-row")
         row.set_activatable(True)
-        if self._show_profile_pictures:
+        if self._show_discover_images:
             row.add_prefix(
                 build_async_thumbnail(
                     game.get("box_art_url", ""),

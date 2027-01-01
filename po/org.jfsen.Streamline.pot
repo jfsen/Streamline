@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:41+0100\n"
+"POT-Creation-Date: 2027-01-01 23:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -183,11 +183,12 @@ msgid ""
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:103
-msgid "Show VOD thumbnails"
+msgid "Show VOD and clip thumbnails"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:105
-msgid "Display thumbnail previews for VODs as cards instead of a plain list"
+msgid ""
+"Display thumbnail previews for VODs and clips as cards instead of plain lists"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:109
@@ -199,11 +200,12 @@ msgid "Display live preview thumbnails for online streams as cards"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:115
-msgid "Show Discover stream thumbnails"
+msgid "Show Discover images"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:117
-msgid "Display live preview thumbnails for streams on Discover category pages"
+msgid ""
+"Display category images, stream thumbnails, and profile pictures in Discover"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:121
@@ -635,58 +637,58 @@ msgstr ""
 msgid "{}'s Clips"
 msgstr ""
 
-#: src/clip_page.py:169
+#: src/clip_page.py:197
 msgid "Loading clips…"
 msgstr ""
 
-#: src/clip_page.py:210 src/clip_page.py:252 src/clip_page.py:258
+#: src/clip_page.py:238 src/clip_page.py:280 src/clip_page.py:286
 msgid "Error Loading Clips"
 msgstr ""
 
-#: src/clip_page.py:211 src/vod_page.py:184
+#: src/clip_page.py:239 src/vod_page.py:184
 msgid "Twitch API is not configured."
 msgstr ""
 
-#: src/clip_page.py:253 src/discover/page_base.py:81 src/vod_page.py:215
+#: src/clip_page.py:281 src/discover/page_base.py:81 src/vod_page.py:215
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 
-#: src/clip_page.py:272 src/vod_page.py:234 src/window.py:367
+#: src/clip_page.py:300 src/vod_page.py:234 src/window.py:367
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr ""
 
-#: src/clip_page.py:286
+#: src/clip_page.py:314
 #, python-brace-format
 msgid "{} views"
 msgstr ""
 
-#: src/clip_page.py:293
+#: src/clip_page.py:321
 msgid "Play clip"
 msgstr ""
 
-#: src/clip_page.py:299
+#: src/clip_page.py:327
 msgid "Open clip in browser"
 msgstr ""
 
-#: src/clip_page.py:323
+#: src/clip_page.py:351 src/clip_page.py:380
 msgid "Untitled clip"
 msgstr ""
 
-#: src/clip_page.py:368
+#: src/clip_page.py:413
 msgid "No clips found"
 msgstr ""
 
-#: src/clip_page.py:369
+#: src/clip_page.py:414
 msgid "This channel has no clips available"
 msgstr ""
 
-#: src/clip_page.py:408 src/discover/category_page.py:264
+#: src/clip_page.py:460 src/discover/category_page.py:264
 #: src/discover/discover_page.py:223 src/vod_page.py:396
 msgid "Show more…"
 msgstr ""
 
-#: src/clip_page.py:475
+#: src/clip_page.py:527
 msgid "Time range"
 msgstr ""
 
@@ -1052,7 +1054,7 @@ msgid "Chinese"
 msgstr ""
 
 #: src/discover/language_filter.py:85 src/discover/language_filter.py:95
-#: src/discover/page_base.py:166
+#: src/discover/page_base.py:160
 msgid "Languages"
 msgstr ""
 
@@ -1074,7 +1076,7 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
-#: src/discover/page_base.py:165
+#: src/discover/page_base.py:159
 #, python-brace-format
 msgid "Languages: {}"
 msgstr ""
@@ -1362,19 +1364,20 @@ msgid "Show live preview thumbnails for online streams as cards"
 msgstr ""
 
 #: src/preferences.ui:55
-msgid "Discover Stream Thumbnails"
+msgid "Discover Images"
 msgstr ""
 
 #: src/preferences.ui:59
-msgid "Show live preview thumbnails for streams on Discover category pages"
+msgid ""
+"Show category images, stream thumbnails, and profile pictures in Discover"
 msgstr ""
 
 #: src/preferences.ui:67
-msgid "VOD Thumbnails"
+msgid "VOD and Clip Thumbnails"
 msgstr ""
 
 #: src/preferences.ui:71
-msgid "Show thumbnail previews for VODs"
+msgid "Show thumbnail previews for VODs and clips"
 msgstr ""
 
 #: src/preferences.ui:79

@@ -74,6 +74,8 @@ class ClipPage(Adw.NavigationPage):
         self.twitch = twitch
         self.player = player
 
+        self._settings = getattr(parent, "settings", None)
+        self._settings_handler_id = None
         self._cleaned = False
         self._all_clips = []
         self._visible_clips = []
@@ -81,6 +83,7 @@ class ClipPage(Adw.NavigationPage):
         self._show_more_row = None
         self._time_range = "all"
         self._load_gen = 0
+        self._show_thumbnails = True
 
         self.list_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.list_box.add_css_class("streamer-list")
@@ -94,6 +97,16 @@ class ClipPage(Adw.NavigationPage):
         self.filter_button.set_popover(self._filter_popover)
 
         self.refresh_button.connect("clicked", self._on_refresh_clicked)
+
+        if self._settings is not None:
+            self._show_thumbnails = self._settings.get_boolean(
+                "show-vod-thumbnails"
+            )
+            self._settings_handler_id = self._settings.connect(
+                "changed::show-vod-thumbnails",
+                self._on_thumbnail_setting_changed,
+            )
+
         self._load_clips()
 
     # ── Lifecycle ────────────────────────────────────────────
@@ -103,12 +116,27 @@ class ClipPage(Adw.NavigationPage):
         if self._cleaned:
             return
         self._cleaned = True
+        if self._settings is not None and self._settings_handler_id is not None:
+            try:
+                if self._settings.handler_is_connected(self._settings_handler_id):
+                    self._settings.disconnect(self._settings_handler_id)
+            except (TypeError, ValueError):
+                pass
+        self._settings_handler_id = None
+        self._settings = None
         self._load_gen += 1
         self._all_clips = []
         self._visible_clips = []
         self._shown_count = 0
         self._show_more_row = None
         self._clear_list()
+
+    def _on_thumbnail_setting_changed(self, settings, key) -> None:
+        if self._cleaned:
+            return
+        self._show_thumbnails = settings.get_boolean(key)
+        if self._all_clips:
+            self._render_current()
 
     def show_toast(self, message, timeout=2):
         """Show a toast notification in the clips page."""
@@ -348,6 +376,23 @@ class ClipPage(Adw.NavigationPage):
         row.append(text_box)
         return row
 
+    def _build_clip_row(self, clip) -> Gtk.Widget:
+        title = clip.get("title") or _("Untitled clip")
+        row = Adw.ActionRow(
+            title=GLib.markup_escape_text(title),
+            subtitle=self._clip_meta(clip),
+        )
+        row.set_title_lines(1)
+        row.set_tooltip_text(title)
+        for button in self._make_clip_buttons(clip):
+            row.add_suffix(button)
+        return row
+
+    def _build_clip_item(self, clip) -> Gtk.Widget:
+        if self._show_thumbnails:
+            return self._build_clip_card(clip)
+        return self._build_clip_row(clip)
+
     def display_clips(self, clips) -> None:
         """Store clips and render the first page."""
         self._all_clips = list(clips)
@@ -372,13 +417,20 @@ class ClipPage(Adw.NavigationPage):
             self.list_box.append(row)
             return
 
-        self.list_box.remove_css_class("boxed-list")
+        if self._show_thumbnails:
+            self.list_box.remove_css_class("boxed-list")
+        else:
+            self.list_box.add_css_class("boxed-list")
         count = min(CLIP_PAGE_SIZE, len(clips))
         for clip in clips[:count]:
-            self.list_box.append(self._build_clip_card(clip))
+            self.list_box.append(self._build_clip_item(clip))
         self._shown_count = count
 
-        if count < len(clips):
+        if not self._show_thumbnails:
+            for clip in clips[count:]:
+                self.list_box.append(self._build_clip_row(clip))
+            self._shown_count = len(clips)
+        elif count < len(clips):
             self._append_show_more()
 
     def _on_show_more(self, *_args) -> None:
@@ -392,7 +444,7 @@ class ClipPage(Adw.NavigationPage):
         start = self._shown_count
         end = min(start + CLIP_PAGE_SIZE, len(self._visible_clips))
         for clip in self._visible_clips[start:end]:
-            self.list_box.append(self._build_clip_card(clip))
+            self.list_box.append(self._build_clip_item(clip))
         self._shown_count = end
 
         if end < len(self._visible_clips):

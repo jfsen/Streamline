@@ -115,25 +115,19 @@ class DiscoverBasePage(Adw.NavigationPage):
         self.player = player
         self._destroyed = False
         self._settings = getattr(parent, "settings", None)
-        self._show_profile_pictures = True
-        self._show_discover_thumbnails = True
-        self._display_handler_ids = []
+        self._show_discover_images = True
         if self._settings is not None:
-            self._show_profile_pictures = self._settings.get_boolean(
-                "show-profile-pictures"
-            )
-            self._show_discover_thumbnails = self._settings.get_boolean(
+            self._show_discover_images = self._settings.get_boolean(
                 "show-discover-stream-thumbnails"
             )
-            for key in (
-                "show-profile-pictures",
-                "show-discover-stream-thumbnails",
-            ):
-                self._display_handler_ids.append(
-                    self._settings.connect(
-                        f"changed::{key}", self._on_display_settings_changed
-                    )
+            self._display_handler_ids = [
+                self._settings.connect(
+                    "changed::show-discover-stream-thumbnails",
+                    self._on_display_settings_changed,
                 )
+            ]
+        else:
+            self._display_handler_ids = []
         self._languages = self._read_languages()
         self._language_dialog = None
         self._language_button = None
@@ -267,10 +261,7 @@ class DiscoverBasePage(Adw.NavigationPage):
         """Hook for pages reacting to a language filter change."""
 
     def _on_display_settings_changed(self, settings, _key) -> None:
-        self._show_profile_pictures = settings.get_boolean(
-            "show-profile-pictures"
-        )
-        self._show_discover_thumbnails = settings.get_boolean(
+        self._show_discover_images = settings.get_boolean(
             "show-discover-stream-thumbnails"
         )
         self._on_display_settings_updated()

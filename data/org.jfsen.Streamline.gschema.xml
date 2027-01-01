@@ -100,9 +100,9 @@
         </key>
         <key name="show-vod-thumbnails" type="b">
             <default>true</default>
-            <summary>Show VOD thumbnails</summary>
+            <summary>Show VOD and clip thumbnails</summary>
             <description
-            >Display thumbnail previews for VODs as cards instead of a plain list</description>
+            >Display thumbnail previews for VODs and clips as cards instead of plain lists</description>
         </key>
         <key name="show-stream-thumbnails" type="b">
             <default>false</default>
@@ -112,9 +112,9 @@
         </key>
         <key name="show-discover-stream-thumbnails" type="b">
             <default>true</default>
-            <summary>Show Discover stream thumbnails</summary>
+            <summary>Show Discover images</summary>
             <description
-            >Display live preview thumbnails for streams on Discover category pages</description>
+            >Display category images, stream thumbnails, and profile pictures in Discover</description>
         </key>
         <key name="auto-refresh" type="b">
             <default>true</default>
