@@ -626,6 +626,10 @@ class _DiscoverBasePage(Adw.NavigationPage):
 
     def _on_languages_changed(self, _settings, _key) -> None:
         self._languages = self._read_languages()
+        logger.debug(
+            "Discover language filter: %s",
+            ", ".join(self._languages) or "none",
+        )
         if self._language_button is not None:
             self._language_button.set_tooltip_text(self._language_tooltip())
         self._on_languages_updated()
@@ -646,6 +650,12 @@ class _DiscoverBasePage(Adw.NavigationPage):
         """Hook for pages reacting to profile/thumbnail setting changes."""
 
     def _on_destroy(self, _widget) -> None:
+        self._cleanup()
+
+    def _cleanup(self) -> None:
+        """Release settings handlers and pending work once the page is gone."""
+        if self._destroyed:
+            return
         self._destroyed = True
         if self._settings is not None:
             for handler_id in self._display_handler_ids:
@@ -793,6 +803,7 @@ class DiscoverPage(_DiscoverBasePage):
     def _on_games_error(self, gen: int, exc: BaseException) -> None:
         if gen != self._games_gen or self._destroyed:
             return
+        logger.warning("Top categories load failed: %s", exc)
         self._games_loading = False
         self._games = None
         self._games_shown_count = 0
@@ -1054,6 +1065,12 @@ class DiscoverPage(_DiscoverBasePage):
             self._search_inflight_key = None
         if gen != self._search_generation or self._destroyed:
             return
+        logger.warning(
+            "Search failed for %r (append=%s): %s",
+            self._search_text,
+            append,
+            exc,
+        )
         self._search_loading_more = False
         if append:
             self._update_search_footer(
@@ -1284,6 +1301,12 @@ class CategoryPage(_DiscoverBasePage):
             age is not None
             and age < DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS
         ):
+            logger.debug(
+                "Skipping refresh for %s (cached %.0fs ago, cooldown %ss)",
+                self.game_name,
+                age,
+                DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS,
+            )
             return
         self._load_page(reset=True, force=True)
 
@@ -1391,6 +1414,12 @@ class CategoryPage(_DiscoverBasePage):
     def _on_streams_error(self, gen: int, reset: bool, exc: BaseException) -> None:
         if gen != self._request_gen or self._destroyed:
             return
+        logger.warning(
+            "Category %s stream load failed (reset=%s): %s",
+            self.game_name,
+            reset,
+            exc,
+        )
         self._loading = False
         self._remove_loading_row()
         if reset:

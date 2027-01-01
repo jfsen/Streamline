@@ -180,6 +180,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
         # ── Navigation ──────────────────────────────────────
         self.navigation_view = Adw.NavigationView()
+        self.navigation_view.connect(
+            "popped", self._on_navigation_page_popped
+        )
         self.main_content = self.get_content()
         self.set_content(self.navigation_view)
 
@@ -745,12 +748,28 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     # ── Discover ─────────────────────────────────────────────
 
-    def show_discover_page(self, *args):
+    def _on_navigation_page_popped(self, _view, page) -> None:
+        cleanup = getattr(page, "_cleanup", None)
+        if callable(cleanup):
+            cleanup()
+
+    def _find_discover_page(self):
+        """Return the Discover page already in the navigation stack, if any."""
         try:
-            visible = self.navigation_view.get_visible_page()
+            stack = self.navigation_view.get_navigation_stack()
         except AttributeError:
-            visible = None
-        if isinstance(visible, DiscoverPage):
+            return None
+        for index in range(stack.get_n_items()):
+            page = stack.get_item(index)
+            if isinstance(page, DiscoverPage):
+                return page
+        return None
+
+    def show_discover_page(self, *args):
+        existing = self._find_discover_page()
+        if existing is not None:
+            if self.navigation_view.get_visible_page() is not existing:
+                self.navigation_view.pop_to_page(existing)
             return
         logger.info("Opening Discover page")
         self.navigation_view.push(

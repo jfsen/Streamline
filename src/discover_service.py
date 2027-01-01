@@ -84,10 +84,16 @@ class DiscoverService:
                         and isinstance(cached_limit, int)
                         and cached_limit >= limit
                     ):
+                        logger.debug(
+                            "Using cached top categories (%s of %s)",
+                            min(limit, len(games)),
+                            len(games),
+                        )
                         return [dict(game) for game in games[:limit]]
             games = [
                 dict(game) for game in self.twitch.get_top_games(limit=limit)
             ]
+            logger.debug("Fetched %s top categories", len(games))
             self._top_games.set({"limit": limit, "games": games})
             return [dict(game) for game in games]
 
@@ -109,6 +115,11 @@ class DiscoverService:
         if cached is None:
             return None
         channels, cursor = cached
+        logger.debug(
+            "Using cached search results for %r (%s channels)",
+            query.strip(),
+            len(channels),
+        )
         return [dict(channel) for channel in channels], cursor
 
     def search_channels(
@@ -131,6 +142,12 @@ class DiscoverService:
             query, limit=limit, after=after, live_only=live_only
         )
         channels = [dict(channel) for channel in channels]
+        logger.debug(
+            "Fetched %s search results for %r (next page: %s)",
+            len(channels),
+            query.strip(),
+            bool(cursor),
+        )
         self._search.set(
             key, ([dict(channel) for channel in channels], cursor)
         )
@@ -223,16 +240,22 @@ class DiscoverService:
             if not isinstance(page, dict):
                 return None
             streams = page.get("streams")
-            if not isinstance(streams, list):
+            cursor = page.get("cursor")
+        else:
+            # Legacy single-page cache format.
+            if after is not None:
                 return None
-            return [dict(stream) for stream in streams], page.get("cursor")
-        # Legacy single-page cache format.
-        if after is not None:
-            return None
-        streams = cached.get("streams")
+            streams = cached.get("streams")
+            cursor = cached.get("cursor")
         if not isinstance(streams, list):
             return None
-        return [dict(stream) for stream in streams], cached.get("cursor")
+        logger.debug(
+            "Using cached streams for category %s (after=%s, languages=%s)",
+            game_id,
+            bool(after),
+            ",".join(langs) or "any",
+        )
+        return [dict(stream) for stream in streams], cursor
 
     def get_streams_by_game(
         self,
@@ -259,6 +282,13 @@ class DiscoverService:
             languages=langs,
         )
         streams = [dict(stream) for stream in streams]
+        logger.debug(
+            "Fetched %s streams for category %s (after=%s, languages=%s)",
+            len(streams),
+            game_id,
+            bool(after),
+            ",".join(langs) or "any",
+        )
         cache = self._category_cache(game_id, langs)
         with self._lock:
             payload = self._category_payload(
@@ -297,4 +327,6 @@ class DiscoverService:
                     removed += 1
             except OSError:
                 continue
+        if removed:
+            logger.debug("Pruned %s stale Discover cache file(s)", removed)
         return removed
