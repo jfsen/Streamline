@@ -21,11 +21,13 @@ Streamline is a GTK4/libadwaita application that lets you follow your favorite T
 ## Features
 
 - **Live status** — See who's online and who's offline at a glance
+- **Live notifications** — Get desktop alerts when followed streamers go live
 - **Stream playback** — Watch live streams via Streamlink with mpv or VLC
 - **VOD browser** — Browse and play past broadcasts (VODs) from followed channels
 - **Clips** — Browse and play recent clips from followed channels
 - **Discover** — Browse top Twitch categories, search channels, and watch live streams without following them first
 - **Chat** — Place a chat window next to the stream to see how people react
+- **CLI** — Play, follow, and check streamer status from the terminal (`streamline --help`)
 
 ## Screenshots
 
@@ -41,11 +43,13 @@ Download the `.flatpak` from the [latest release](https://github.com/jfsen/Strea
 and install it:
 
 ```bash
-flatpak install ./org.jfsen.Streamline.flatpak
+flatpak install --user ./org.jfsen.Streamline.flatpak
 ```
 
-The Flatpak bundles all dependencies including Streamlink — only a media
-player (mpv or VLC recommended) is needed on the host system.
+Use `--system` instead of `--user` for a system-wide install. The Flatpak
+bundles all dependencies including Streamlink — only a media player (mpv or
+VLC recommended) is needed on the host system. It requires the GNOME 51
+runtime (`org.gnome.Platform//51`) from Flathub.
 
 #### Building the Flatpak from source
 
@@ -60,17 +64,21 @@ git clone https://github.com/jfsen/Streamline.git
 cd Streamline
 cp src/credentials.example.py src/credentials.py
 $EDITOR src/credentials.py
-flatpak-builder --user --install --force-clean build-dir org.jfsen.Streamline.json
+flatpak-builder --user --install --install-deps-from=flathub --force-clean \
+  build-flatpak org.jfsen.Streamline.json
 ```
 
-For a one-command local rebuild, use the helper script (requires
-`flatpak-builder`). It also picks up the local, gitignored
-`src/credentials.py` and builds `org.jfsen.Streamline.flatpak` in the
-project root:
+The build needs the GNOME 51 SDK/runtime from a configured Flathub remote.
+For a one-command local bundle, use the helper script (requires `flatpak` and
+`flatpak-builder`):
 
 ```bash
 ./build-flatpak.sh
 ```
+
+It builds `org.jfsen.Streamline.flatpak` in the project root. Both methods
+embed `src/credentials.py` in the bundle. If you are using private API
+credentials, do not share the bundle.
 
 ### Build from source
 
@@ -87,28 +95,29 @@ project root:
 
 ##### Build
 
-- `meson`
+- `meson` 1.0.0 or newer
+- `gettext` (for `msgfmt`)
 - `desktop-file-utils`
-- `appstream-glib` (or `appstreamcli`)
+- `appstream` (for `appstreamcli`)
 
 ##### Install dependencies by distro
 
 **Arch Linux**
 ```bash
-sudo pacman -S --needed meson python python-gobject gtk4 libadwaita \
-  python-requests python-pillow streamlink mpv desktop-file-utils appstream-glib
+sudo pacman -S --needed meson gettext python python-gobject gtk4 libadwaita \
+  python-requests python-pillow streamlink mpv desktop-file-utils appstream
 ```
 
 **Debian / Ubuntu**
 ```bash
-sudo apt install meson python3 python3-gi gir1.2-gtk-4.0 \
+sudo apt install meson gettext python3 python3-gi gir1.2-gtk-4.0 \
   gir1.2-adw-1 python3-requests python3-pillow streamlink mpv desktop-file-utils appstream
 ```
 
 **Fedora**
 ```bash
-sudo dnf install meson python3 python3-gobject gtk4 libadwaita \
-  python3-requests python3-pillow streamlink mpv desktop-file-utils appstream-glib
+sudo dnf install meson gettext python3 python3-gobject gtk4 libadwaita \
+  python3-requests python3-pillow streamlink mpv desktop-file-utils appstream
 ```
 
 #### Credentials
