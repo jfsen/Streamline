@@ -102,13 +102,13 @@
             <default>true</default>
             <summary>Show VOD and clip thumbnails</summary>
             <description
-            >Display thumbnail previews for VODs and clips as cards instead of plain lists</description>
+            >Display thumbnail previews for VODs and clips instead of plain lists</description>
         </key>
         <key name="show-stream-thumbnails" type="b">
             <default>false</default>
             <summary>Show stream thumbnails</summary>
             <description
-            >Display live preview thumbnails for online streams as cards</description>
+            >Display live preview thumbnails for online streams</description>
         </key>
         <key name="show-discover-stream-thumbnails" type="b">
             <default>true</default>

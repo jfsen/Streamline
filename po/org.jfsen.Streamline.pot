@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:49+0100\n"
+"POT-Creation-Date: 2027-01-02 00:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -187,8 +187,7 @@ msgid "Show VOD and clip thumbnails"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:105
-msgid ""
-"Display thumbnail previews for VODs and clips as cards instead of plain lists"
+msgid "Display thumbnail previews for VODs and clips instead of plain lists"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:109
@@ -196,7 +195,7 @@ msgid "Show stream thumbnails"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:111
-msgid "Display live preview thumbnails for online streams as cards"
+msgid "Display live preview thumbnails for online streams"
 msgstr ""
 
 #: data/org.jfsen.Streamline.gschema.xml:115
@@ -1360,7 +1359,7 @@ msgid "Stream Thumbnails"
 msgstr ""
 
 #: src/preferences.ui:47
-msgid "Show live preview thumbnails for online streams as cards"
+msgid "Show live preview thumbnails for online streams"
 msgstr ""
 
 #: src/preferences.ui:55

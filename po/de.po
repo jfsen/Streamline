@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:49+0100\n"
+"POT-Creation-Date: 2027-01-02 00:08+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -197,19 +197,16 @@ msgid "Show VOD and clip thumbnails"
 msgstr "VOD- und Clip-Vorschaubilder anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:105
-msgid ""
-"Display thumbnail previews for VODs and clips as cards instead of plain lists"
-msgstr ""
-"Vorschaubilder für VODs und Clips als Karten statt als einfache Listen "
-"anzeigen"
+msgid "Display thumbnail previews for VODs and clips instead of plain lists"
+msgstr "Vorschaubilder für VODs und Clips statt einfacher Listen anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:109
 msgid "Show stream thumbnails"
 msgstr "Stream-Vorschaubilder anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:111
-msgid "Display live preview thumbnails for online streams as cards"
-msgstr "Live-Vorschaubilder für Online-Streams als Karten anzeigen"
+msgid "Display live preview thumbnails for online streams"
+msgstr "Live-Vorschaubilder für Online-Streams anzeigen"
 
 #: data/org.jfsen.Streamline.gschema.xml:115
 msgid "Show Discover images"
@@ -1408,8 +1405,8 @@ msgid "Stream Thumbnails"
 msgstr "Stream-Vorschaubilder"
 
 #: src/preferences.ui:47
-msgid "Show live preview thumbnails for online streams as cards"
-msgstr "Live-Vorschaubilder für Online-Streams als Karten anzeigen"
+msgid "Show live preview thumbnails for online streams"
+msgstr "Live-Vorschaubilder für Online-Streams anzeigen"
 
 #: src/preferences.ui:55
 msgid "Discover Images"

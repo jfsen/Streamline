@@ -44,7 +44,7 @@
                 <property
                                     name="subtitle"
                                     translatable="yes"
-                                >Show live preview thumbnails for online streams as cards</property>
+                                >Show live preview thumbnails for online streams</property>
               </object>
             </child>
             <child>
