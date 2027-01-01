@@ -1,0 +1,43 @@
+# Ruff configuration for Streamline.
+#
+# Without a config file the editor's Ruff server runs with the whole rule
+# catalogue enabled, which buried the handful of real findings under a few
+# hundred style opinions.  The selection below keeps the checks that catch
+# actual mistakes (unused code, undefined names, modernisation, import
+# order) and deliberately leaves out the opinionated families the codebase
+# relies on by design:
+#
+#   * BLE / S   - broad `except Exception` and try/except/pass are how the
+#                 GTK teardown and callback paths stay alive.
+#   * TRY       - raising ValueError for malformed backup files is correct.
+#   * PLW1510   - subprocess return codes are inspected explicitly.
+#   * N         - `credentials.example.py` is a template, not a module.
+#   * SIM       - structural preferences only.
+#   * E501      - long strings are mostly translatable user-facing text.
+
+line-length = 88
+# Flatpak runtime (org.gnome.Platform 51) ships Python 3.13; host installs
+# need GTK 4.10+/libadwaita 1.3+, which only ships with Python 3.11+ distros.
+target-version = "py311"
+
+[lint]
+select = [
+    "E4",   # pycodestyle: import placement and syntax errors
+    "E7",   # pycodestyle: statement-level mistakes
+    "E9",   # pycodestyle: runtime errors
+    "F",    # pyflakes: unused imports/variables, undefined names
+    "W",    # pycodestyle warnings
+    "I",    # isort: import ordering
+    "UP",   # pyupgrade: modern syntax for the target Python
+    "FURB", # refurb: fixable idioms
+    "RUF",  # ruff-specific checks
+]
+ignore = [
+    # `gi.require_version()` has to run before any `gi.repository` import,
+    # so those imports legitimately sit below a call statement.
+    "E402",
+]
+
+[lint.per-file-ignores]
+# The offline counter pill deliberately uses a typographic minus (U+2212).
+"src/streamer_list.py" = ["RUF001"]

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import gettext
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import gi
 
@@ -72,7 +72,7 @@ def serialize_backup(settings) -> str:
     payload = {
         "app": APP_ID,
         "version": BACKUP_VERSION,
-        "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "settings": values,
     }
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"

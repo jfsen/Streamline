@@ -92,9 +92,13 @@ def is_fresh(path: Path, max_age: float | None) -> bool:
         return False
 
 
-def crop_to_aspect(path: Path, aspect_width: int, aspect_height: int):
+def crop_to_aspect(
+    path: Path, aspect_width: int, aspect_height: int
+) -> GdkPixbuf.Pixbuf:
     """Crop *path* to the target aspect ratio at its native resolution."""
     pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
+    if pixbuf is None:
+        raise ValueError(f"could not load image: {path}")
     source_width, source_height = pixbuf.get_width(), pixbuf.get_height()
     if source_width <= 0 or source_height <= 0:
         raise ValueError("empty image")

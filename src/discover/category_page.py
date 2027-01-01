@@ -188,8 +188,9 @@ class CategoryPage(DiscoverBasePage):
         self._reveal_next_streams()
 
     def _reveal_next_streams(self) -> None:
-        if self._list_box is None:
-            self._ensure_list_page()
+        list_box = self._list_box
+        if list_box is None:
+            list_box = self._ensure_list_page()
         start = self._shown_count
         end = min(start + DISCOVER_PAGE_SIZE, len(self._streams))
         for stream in self._streams[start:end]:
@@ -198,7 +199,7 @@ class CategoryPage(DiscoverBasePage):
                 wrapper.set_child(build_stream_card(self, stream))
             else:
                 wrapper.set_child(build_compact_stream_card(self, stream))
-            self._list_box.append(wrapper)
+            list_box.append(wrapper)
         self._shown_count = end
         self._remove_show_more()
         if self._shown_count < len(self._streams) or self._cursor:
@@ -231,9 +232,9 @@ class CategoryPage(DiscoverBasePage):
 
     # ── List plumbing ────────────────────────────────────────
 
-    def _ensure_list_page(self) -> None:
+    def _ensure_list_page(self) -> Gtk.ListBox:
         if self._list_box is not None:
-            return
+            return self._list_box
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup()
         list_box = Gtk.ListBox()
@@ -243,11 +244,12 @@ class CategoryPage(DiscoverBasePage):
         page.add(group)
         self._list_box = list_box
         self._set_content(page)
+        return list_box
 
     def _remove_show_more(self) -> None:
         if self._show_more_row is not None:
             parent = self._show_more_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._show_more_row)
             self._show_more_row = None
 
@@ -285,6 +287,6 @@ class CategoryPage(DiscoverBasePage):
     def _remove_loading_row(self) -> None:
         if self._loading_row is not None:
             parent = self._loading_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._loading_row)
             self._loading_row = None

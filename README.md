@@ -82,7 +82,7 @@ project root:
 
 ##### Runtime
 
-- Python 3
+- Python 3.11 or newer
 - [Streamlink](https://streamlink.github.io/install.html)
 - A media player (mpv, VLC, or similar)
 - GTK 4 and libadwaita

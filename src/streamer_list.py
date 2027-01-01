@@ -73,7 +73,7 @@ class _RowEntry:
     streamer: str
     role: str  # "online-card", "online-row", "offline"
     widget: Gtk.Widget  # inner content (Adw.ActionRow or card Box)
-    list_child: Gtk.Widget  # direct child of the ListBox (row or wrapper)
+    list_child: Gtk.ListBoxRow  # direct child of the ListBox (row or wrapper)
     signature: tuple
     is_online: bool
     avatar_overlay: Gtk.Overlay | None = None
@@ -762,7 +762,7 @@ class StreamerRowManager:
         if entry is None:
             return
         parent = entry.list_child.get_parent()
-        if parent is not None:
+        if isinstance(parent, Gtk.ListBox):
             parent.remove(entry.list_child)
         lower = username.lower()
         self._all_online = [s for s in self._all_online if s.lower() != lower]

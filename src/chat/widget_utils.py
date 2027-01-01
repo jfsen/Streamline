@@ -31,12 +31,14 @@ import gc
 
 from gi.repository import GLib, Gtk
 
+from .emote_cache import EmotePicture
+
 
 def teardown_subtree(root: Gtk.Widget, page) -> None:
     """Single-pass teardown of *root* and all descendants."""
     # Unregister animated emote widgets and disconnect animation handlers.
     page.unregister_animation(root)
-    if hasattr(root, "anim_url"):
+    if isinstance(root, EmotePicture):
         root.anim_url = None
     for attr in ("anim_map_id", "anim_unmap_id", "anim_destroy_id"):
         handler_id = getattr(root, attr, None)
@@ -72,10 +74,8 @@ def unrealize_widget(widget: Gtk.Widget) -> bool:
         widget.unrealize()
     except Exception:
         pass
-    try:
+    if isinstance(widget, EmotePicture):
         widget.unrealized = True
-    except AttributeError:
-        pass
     return GLib.SOURCE_REMOVE
 
 

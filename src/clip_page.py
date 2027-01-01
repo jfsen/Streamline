@@ -21,7 +21,7 @@
 
 import gettext
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import requests
 from gi.repository import Adw, GLib, Gtk, Pango
@@ -132,10 +132,11 @@ class ClipPage(Adw.NavigationPage):
         try:
             cache_time = datetime.fromisoformat(data["timestamp"])
             if cache_time.tzinfo is None:
-                cache_time = cache_time.replace(tzinfo=timezone.utc)
+                cache_time = cache_time.replace(tzinfo=UTC)
             if (
-                datetime.now(timezone.utc) - cache_time
-            ).total_seconds() > CLIP_CACHE_TTL_SECONDS:
+                (datetime.now(UTC) - cache_time).total_seconds()
+                > CLIP_CACHE_TTL_SECONDS
+            ):
                 return None
             clips = data["clips"]
             return clips if isinstance(clips, list) else None
@@ -148,7 +149,7 @@ class ClipPage(Adw.NavigationPage):
         ).write(
             {
                 "schema": CACHE_SCHEMA_VERSION,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 "clips": clips,
             }
         )
@@ -184,7 +185,7 @@ class ClipPage(Adw.NavigationPage):
         days = dict(CLIP_TIME_FILTERS).get(time_range)
         if days is None:
             return None, None
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         start = now - timedelta(days=days)
         fmt = "%Y-%m-%dT%H:%M:%SZ"
         return start.strftime(fmt), now.strftime(fmt)
@@ -264,7 +265,7 @@ class ClipPage(Adw.NavigationPage):
         mtime = JsonFile(cache_path).mtime()
         if mtime is not None:
             remaining = CLIP_REFRESH_COOLDOWN_SECONDS - (
-                datetime.now(timezone.utc).timestamp() - mtime
+                datetime.now(UTC).timestamp() - mtime
             )
             if remaining > 0:
                 self.show_toast(
@@ -384,7 +385,7 @@ class ClipPage(Adw.NavigationPage):
         """Append the next batch of clips without rebuilding."""
         if self._show_more_row is not None:
             parent = self._show_more_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._show_more_row)
             self._show_more_row = None
 

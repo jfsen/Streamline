@@ -30,7 +30,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gdk, GLib, Gsk, Graphene, Gtk
+from gi.repository import Adw, Gdk, GLib, Graphene, Gsk, Gtk
 
 from .config import (
     AVATAR_FETCH_SIZE,

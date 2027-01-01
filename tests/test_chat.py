@@ -3,7 +3,7 @@
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -315,7 +315,7 @@ class EmoteProviderTests(unittest.TestCase):
                 # Old-format cache (plain URL strings) is rejected.
                 tpe.JsonFile(tpe._cache_path("bttv", "global")).write(
                     {
-                        "ts": datetime.now(timezone.utc).isoformat(),
+                        "ts": datetime.now(UTC).isoformat(),
                         "emotes": {"Kappa": "https://example/emote"},
                     }
                 )

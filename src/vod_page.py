@@ -21,7 +21,7 @@
 
 import gettext
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import requests
 from gi.repository import Adw, GLib, Gtk, Pango
@@ -127,9 +127,9 @@ class VODPage(Adw.NavigationPage):
         try:
             cache_time = datetime.fromisoformat(data["timestamp"])
             if cache_time.tzinfo is None:
-                cache_time = cache_time.replace(tzinfo=timezone.utc)
+                cache_time = cache_time.replace(tzinfo=UTC)
             if (
-                datetime.now(timezone.utc) - cache_time
+                datetime.now(UTC) - cache_time
             ).total_seconds() > VOD_CACHE_TTL_SECONDS:
                 return None
             vods = data["vods"]
@@ -141,7 +141,7 @@ class VODPage(Adw.NavigationPage):
         JsonFile(self.get_cache_path()).write(
             {
                 "schema": CACHE_SCHEMA_VERSION,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 "vods": vods,
             }
         )
@@ -227,7 +227,7 @@ class VODPage(Adw.NavigationPage):
         mtime = JsonFile(cache_path).mtime()
         if mtime is not None:
             remaining = VOD_REFRESH_COOLDOWN_SECONDS - (
-                datetime.now(timezone.utc).timestamp() - mtime
+                datetime.now(UTC).timestamp() - mtime
             )
             if remaining > 0:
                 self.show_toast(
@@ -373,7 +373,7 @@ class VODPage(Adw.NavigationPage):
         """Append the next batch of VODs without rebuilding."""
         if self._show_more_row is not None:
             parent = self._show_more_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._show_more_row)
             self._show_more_row = None
 

@@ -29,8 +29,8 @@ import weakref
 from gi.repository import Adw, GLib, Gtk
 
 from .animator import EmoteAnimator
-from .config import ChatOptions, MAX_MESSAGES
-from .emote_cache import EMOTE_CACHE
+from .config import MAX_MESSAGES, ChatOptions
+from .emote_cache import EMOTE_CACHE, AnimatedFrames, EmotePicture
 from .irc_client import ConnectionState, TwitchChat
 from .message_list import MessageList
 from .message_view import MessageCardBuilder
@@ -223,7 +223,9 @@ class ChatPage(Adw.NavigationPage):
     def cleaned_up(self) -> bool:
         return self._cleaned_up
 
-    def register_animation(self, url: str, widget: Gtk.Picture, frames) -> None:
+    def register_animation(
+        self, url: str, widget: EmotePicture, frames: AnimatedFrames
+    ) -> None:
         self._animator.register(url, widget, frames)
 
     def unregister_animation(self, widget: Gtk.Widget) -> None:

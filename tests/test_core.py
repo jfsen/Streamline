@@ -2,13 +2,12 @@
 
 import argparse
 import io
-import json
 import sys
 import tempfile
 import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -111,7 +110,7 @@ class FormattingTests(unittest.TestCase):
 
 
     def test_format_date_relative(self):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         self.assertEqual(
             format_date((now - timedelta(minutes=10, seconds=30)).isoformat()),
             "10m ago",
@@ -127,13 +126,13 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(
             format_date((now - timedelta(days=14)).isoformat()), "2w ago"
         )
-        old = datetime(now.year - 1, 7, 5, tzinfo=timezone.utc)
+        old = datetime(now.year - 1, 7, 5, tzinfo=UTC)
         self.assertEqual(
             format_date(old.isoformat()), f"Jul 05, {now.year - 1}"
         )
 
     def test_calculate_uptime(self):
-        start = datetime.now(timezone.utc) - timedelta(
+        start = datetime.now(UTC) - timedelta(
             hours=2, minutes=5, seconds=30
         )
         self.assertEqual(calculate_uptime(start.isoformat()), "2h 5m")
@@ -259,7 +258,7 @@ class StreamsCacheTests(unittest.TestCase):
     def _write_cache(self, path):
         JsonFile(path).write(
             {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 "data": {"online": {"live": {"game": "G"}}, "offline": ["b", "c"]},
             }
         )
@@ -291,7 +290,7 @@ class StreamsCacheTests(unittest.TestCase):
             path = Path(tmp) / "streams.json"
             JsonFile(path).write(
                 {
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "timestamp": datetime.now(UTC).isoformat(),
                     "data": {
                         "online": {"live": {"game": "G"}},
                         "offline": ["new", "other"],
@@ -353,7 +352,7 @@ class TwitchApiCacheTests(unittest.TestCase):
             cache = StreamsCache(path)
             JsonFile(path).write(
                 {
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "timestamp": datetime.now(UTC).isoformat(),
                     "data": {"online": {}, "offline": ["added_mid_fetch"]},
                 }
             )

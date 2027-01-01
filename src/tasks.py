@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from gi.repository import GLib
 
@@ -53,7 +54,7 @@ def run_in_background(
     def _runner() -> None:
         try:
             result = fn()
-        except BaseException as exc:  # noqa: BLE001 - reported to caller
+        except BaseException as exc:  # reported to the caller
             if on_error is not None:
                 GLib.idle_add(_deliver, on_error, exc)
             else:

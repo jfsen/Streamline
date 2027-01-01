@@ -23,21 +23,21 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import requests
 
 from .. import paths
 from ..cache import JsonFile
 from .config import (
-    EMOTE_API_TIMEOUT,
-    EMOTE_CACHE_TTL,
     _BTTV_CHANNEL,
     _BTTV_GLOBAL,
     _FFZ_CHANNEL,
     _FFZ_GLOBAL,
     _SEVENTV_CHANNEL,
     _SEVENTV_GLOBAL,
+    EMOTE_API_TIMEOUT,
+    EMOTE_CACHE_TTL,
 )
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ def _load_cache(source: str, identifier: str, prefer_static: bool = False):
     if not isinstance(data, dict):
         return None
     try:
-        age = datetime.now(timezone.utc) - datetime.fromisoformat(data["ts"])
+        age = datetime.now(UTC) - datetime.fromisoformat(data["ts"])
         scope = "global" if identifier == "global" else "channel"
         if age.total_seconds() > EMOTE_CACHE_TTL[source][scope]:
             return None
@@ -78,7 +78,7 @@ def _save_cache(
 ) -> None:
     JsonFile(_cache_path(source, identifier, prefer_static)).write(
         {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "emotes": emotes,
         }
     )

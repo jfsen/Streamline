@@ -25,7 +25,7 @@ These are pure functions with no dependency on the API client or on GTK
 
 import gettext
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 _ = gettext.gettext
 
@@ -54,8 +54,8 @@ def _month_day(date: datetime, current_year: int) -> str:
 
 def format_date(date_str: str) -> str:
     """Format an ISO date string to a human-friendly relative time."""
-    date = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-    now = datetime.now(timezone.utc)
+    date = datetime.fromisoformat(date_str)
+    now = datetime.now(UTC)
     delta = now - date
 
     if delta.total_seconds() < 0:
@@ -100,8 +100,8 @@ def format_duration(duration_str: str) -> str:
 
 def calculate_uptime(start_time: str) -> str:
     """Calculate stream uptime from an ISO start timestamp."""
-    started = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
-    now = datetime.now(timezone.utc)
+    started = datetime.fromisoformat(start_time)
+    now = datetime.now(UTC)
     uptime = now - started
     hours, remainder = divmod(uptime.total_seconds(), 3600)
     minutes, _secs = divmod(remainder, 60)

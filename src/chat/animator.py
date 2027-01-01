@@ -26,7 +26,7 @@ import logging
 from gi.repository import GLib, Gtk
 
 from .config import ANIM_TICK_MS
-from .emote_cache import AnimatedFrames
+from .emote_cache import AnimatedFrames, EmotePicture
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class EmoteAnimator:
 
     # ── Registration ─────────────────────────────────────────
 
-    def register(self, url: str, widget: Gtk.Picture, frames: AnimatedFrames) -> None:
+    def register(self, url: str, widget: EmotePicture, frames: AnimatedFrames) -> None:
         """Register *widget* to animate using *frames* for *url*."""
         if not frames:
             return
@@ -100,13 +100,13 @@ class EmoteAnimator:
             if not info["widgets"]:
                 del self._registry[url]
         try:
-            widget.anim_url = None
+            setattr(widget, "anim_url", None)
         except AttributeError:
             pass
 
     # ── Widget signal handlers ───────────────────────────────
 
-    def _on_widget_map(self, widget: Gtk.Picture) -> None:
+    def _on_widget_map(self, widget: EmotePicture) -> None:
         """Sync the widget to the shared frame when it becomes visible."""
         if getattr(widget, "unrealized", False):
             return
@@ -122,11 +122,11 @@ class EmoteAnimator:
             widget.set_paintable(texture)
 
     @staticmethod
-    def _on_widget_unmap(widget: Gtk.Picture) -> None:
+    def _on_widget_unmap(widget: EmotePicture) -> None:
         """Mark the widget paused so the tick skips it while hidden."""
         widget.anim_paused = True
 
-    def _on_widget_destroy(self, widget: Gtk.Picture) -> None:
+    def _on_widget_destroy(self, widget: EmotePicture) -> None:
         self.unregister(widget)
 
     # ── Tick ─────────────────────────────────────────────────

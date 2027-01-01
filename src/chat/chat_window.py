@@ -21,15 +21,16 @@
 
 import gettext
 import logging
+from typing import cast
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gdk, GLib, Gtk
 
-from .config import OVERLAY_MAX_MESSAGES, MAX_MESSAGES, ChatOptions
+from .config import MAX_MESSAGES, OVERLAY_MAX_MESSAGES, ChatOptions
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
@@ -128,9 +129,11 @@ class ChatWindow(Adw.Window):
             "notify::dark", self._on_overlay_dark_changed
         )
 
+        chat_page = self._chat_page
+        assert chat_page is not None  # assigned in __init__ before this runs
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(header)
-        content.append(self._chat_page)
+        content.append(chat_page)
 
         motion = Gtk.EventControllerMotion.new()
         motion.connect("motion", self._on_overlay_motion)
@@ -158,15 +161,23 @@ class ChatWindow(Adw.Window):
 
     def _on_drag_begin(self, gesture, x, y):
         surface = self.get_surface()
-        if surface is not None:
-            device = gesture.get_device()
-            surface.begin_move(device, 1, int(x), int(y), 0)
+        # GDK models the toplevel interface separately from Gdk.Surface; a
+        # window's surface always implements it.
+        if surface is None or not hasattr(surface, "begin_move"):
+            return
+        toplevel = cast(Gdk.Toplevel, surface)
+        device = gesture.get_device()
+        toplevel.begin_move(device, 1, int(x), int(y), 0)
 
     def _apply_overlay_css(self):
         """Rebuild the overlay CSS for the current dark/light preference."""
-        dark = self._overlay_style_manager.get_dark()
+        manager = self._overlay_style_manager
+        provider = self._overlay_css_provider
+        if manager is None or provider is None:
+            return
+        dark = manager.get_dark()
         bg = "rgba(0,0,0,0.50)" if dark else "rgba(255,255,255,0.55)"
-        self._overlay_css_provider.load_from_data(
+        provider.load_from_data(
             f"window.overlay-chat {{ background: {bg}; border-radius: 0; }}"
             f"scrolledwindow scrollbar {{ opacity: 0; }}",
             -1,

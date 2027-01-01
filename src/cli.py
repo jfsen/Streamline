@@ -30,6 +30,8 @@ import logging
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
+from typing import Any
 
 from gi.repository import Gio
 
@@ -41,6 +43,11 @@ from .streamers import StreamerService, parse_usernames
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
+
+#: Keyword arguments passed straight to ``add_argument`` for one option.
+_ArgSpec = dict[str, Any]
+#: A subcommand: name, help text, argument list, handler.
+_SubcommandSpec = tuple[str, str, list[tuple[str, _ArgSpec]], Callable[..., Any]]
 
 
 class CliHandler:
@@ -75,7 +82,7 @@ class CliHandler:
             return None
         return args.func(args)
 
-    def _subcommand_definitions(self):
+    def _subcommand_definitions(self) -> tuple[_SubcommandSpec, ...]:
         """Single source of truth for subcommand names, args and handlers."""
         usernames_help = _(
             "Comma-separated Twitch usernames (e.g. shroud,lirik)"
@@ -122,9 +129,12 @@ class CliHandler:
         """Rewrite ``streamline USERNAME`` to ``streamline play USERNAME``."""
         argv = list(argv)
         commands = {name for name, *_rest in self._subcommand_definitions()}
-        if len(argv) >= 2 and not argv[1].startswith("-"):
-            if argv[1] not in commands:
-                return [argv[0], "play", *argv[1:]]
+        if (
+            len(argv) >= 2
+            and not argv[1].startswith("-")
+            and argv[1] not in commands
+        ):
+            return [argv[0], "play", *argv[1:]]
         return argv
 
     def _build_parser(self):

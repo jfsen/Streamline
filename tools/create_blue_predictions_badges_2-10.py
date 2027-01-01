@@ -2,7 +2,7 @@ def create_blue_prediction_svg(number: int, filename: str):
     # For two-digit numbers (10), use a slightly smaller font
     font_size = 11.5 if number >= 10 else 14.6667
     y_offset = 14.8 if number >= 10 else 14.335299
-    
+
     svg_template = f'''<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
    viewBox="0 0 18 18"
@@ -27,7 +27,7 @@ def create_blue_prediction_svg(number: int, filename: str):
      id="text3">{number}</text>
 </svg>
 '''
-    
+
     with open(filename, "w", encoding="utf-8") as f:
         f.write(svg_template)
 

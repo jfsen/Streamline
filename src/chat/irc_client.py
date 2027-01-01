@@ -261,7 +261,7 @@ class TwitchChat:
                                     now - self._irc_batch_time >= IRC_BATCH_MS
                                 ):
                                     self._flush_irc_batch()
-                    except socket.timeout:
+                    except TimeoutError:
                         now = time.monotonic()
                         idle = now - last_data
                         if ping_sent_at is None:
@@ -466,7 +466,7 @@ class TwitchChat:
             value = _safe_int(tags.get(key))
             if value is not None:
                 state[key] = value
-        return state if state else None
+        return state or None
 
     def _handle_line(self, line):
         """Parse one IRC line, returning (kind, data) or None."""

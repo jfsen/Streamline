@@ -85,7 +85,7 @@ class EmoteTextureCache:
     def __init__(self):
         self._textures: OrderedDict[str, Gdk.Texture | AnimatedFrames] = OrderedDict()
         self._texture_count = 0
-        self._pending: dict[str, list[Gtk.Widget]] = {}
+        self._pending: dict[str, list[EmotePicture]] = {}
         self._lock = threading.Lock()
 
     @staticmethod
@@ -95,10 +95,10 @@ class EmoteTextureCache:
     def _disk_path(self, url: str) -> Path:
         return paths.emote_image_dir() / self._url_hash(url)
 
-    def request(self, url: str, widget: Gtk.Widget) -> None:
+    def request(self, url: str, widget: EmotePicture) -> None:
         """Ensure *widget* displays the emote at *url*, downloading if needed."""
         cached = None
-        target = None
+        target: tuple[str, str | Path] | None = None
         with self._lock:
             if url in self._textures:
                 cached = self._textures.pop(url)
@@ -118,6 +118,7 @@ class EmoteTextureCache:
                 GLib.idle_add(apply_texture, widget, url, cached)
             return
 
+        assert target is not None  # set whenever nothing was cached
         kind, arg = target
         if kind == "disk":
             threading.Thread(
@@ -291,7 +292,7 @@ def _page_of(widget):
 
 
 def apply_texture(
-    widget: Gtk.Picture, url: str, data: Gdk.Texture | AnimatedFrames
+    widget: EmotePicture, url: str, data: Gdk.Texture | AnimatedFrames
 ) -> bool:
     """Set an emote's texture (static Gdk.Texture or AnimatedFrames).
 

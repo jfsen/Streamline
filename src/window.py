@@ -59,8 +59,8 @@ from .player import (
     detect_available_players,
 )
 from .preferences import StreamlinePreferences
-from .streamers import FollowOutcome, StreamerService, parse_usernames
 from .streamer_list import StreamerRowManager
+from .streamers import FollowOutcome, StreamerService, parse_usernames
 from .tasks import run_in_background
 from .theme import ThemeManager
 from .vod_page import VODPage
@@ -734,12 +734,9 @@ class StreamlineWindow(Adw.ApplicationWindow):
             visible = self.navigation_view.get_visible_page()
         except AttributeError:
             pass
-        if (
-            visible is not None
-            and visible is not self.main_page
-            and hasattr(visible, "show_toast")
-        ):
-            visible.show_toast(text, timeout)
+        show_toast = getattr(visible, "show_toast", None)
+        if show_toast is not None and visible is not self.main_page:
+            show_toast(text, timeout)
             return
         toast = Adw.Toast.new(text)
         toast.set_timeout(timeout)

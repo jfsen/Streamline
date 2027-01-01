@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from . import paths
 from .cache import CACHE_SCHEMA_VERSION, JsonFile
@@ -53,8 +53,8 @@ class TokenCache:
         try:
             expires_at = datetime.fromisoformat(data["expires_at"])
             if expires_at.tzinfo is None:
-                expires_at = expires_at.replace(tzinfo=timezone.utc)
-            if datetime.now(timezone.utc) < expires_at:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if datetime.now(UTC) < expires_at:
                 logger.debug("Loaded valid token from cache")
                 return data["access_token"], expires_at
         except (KeyError, TypeError, ValueError) as exc:
@@ -169,14 +169,14 @@ class StreamsCache:
         try:
             cache_time = datetime.fromisoformat(data["timestamp"])
             if cache_time.tzinfo is None:
-                cache_time = cache_time.replace(tzinfo=timezone.utc)
+                cache_time = cache_time.replace(tzinfo=UTC)
             payload = data["data"]
             if not isinstance(payload.get("online"), dict) or not isinstance(
                 payload.get("offline"), list
             ):
                 return None, 0
             seconds = STREAMS_CACHE_COOLDOWN_SECONDS - (
-                datetime.now(timezone.utc) - cache_time
+                datetime.now(UTC) - cache_time
             ).total_seconds()
             return payload, int(seconds)
         except (KeyError, TypeError, ValueError) as exc:
@@ -192,7 +192,7 @@ class StreamsCache:
         the cache while the fetch was in flight (absent from the snapshot)
         are preserved.
         """
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
 
         def _build(existing):
             online = dict(payload["online"])

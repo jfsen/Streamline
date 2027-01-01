@@ -198,7 +198,7 @@ class MessageCardBuilder:
         label.set_margin_top(2)
         label.set_margin_bottom(2)
         label.set_markup(self._text_markup(text, is_system))
-        label._label_data = (text, is_system)
+        setattr(label, "_label_data", (text, is_system))
         return label
 
     # ── Card builder ─────────────────────────────────────────
@@ -258,7 +258,11 @@ class MessageCardBuilder:
         user_label.set_halign(Gtk.Align.START)
         user_label.set_valign(Gtk.Align.START)
         identity.append(user_label)
-        identity._identity_data = (user_label, user_name, color_str, is_action)
+        setattr(
+            identity,
+            "_identity_data",
+            (user_label, user_name, color_str, is_action),
+        )
         return identity
 
     def _build_body(self, segments: list[dict], msg: dict, card: Gtk.Widget) -> Gtk.Widget:
@@ -372,7 +376,7 @@ class MessageCardBuilder:
             self._rebuild_snapshot = None
         return GLib.SOURCE_REMOVE
 
-    def restyle_identity(self, identity: Gtk.Box) -> None:
+    def restyle_identity(self, identity: Gtk.Widget) -> None:
         data = getattr(identity, "_identity_data", None)
         if data is None:
             return

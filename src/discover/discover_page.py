@@ -232,7 +232,7 @@ class DiscoverPage(DiscoverBasePage):
         if self._games_show_more_row is not None:
             self._clear_focus()
             parent = self._games_show_more_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._games_show_more_row)
             self._games_show_more_row = None
         games = self._games or []
@@ -268,7 +268,7 @@ class DiscoverPage(DiscoverBasePage):
         if self._games_show_more_row is not None:
             self._clear_focus()
             parent = self._games_show_more_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._games_show_more_row)
             self._games_show_more_row = None
         start = self._games_shown_count
@@ -308,7 +308,10 @@ class DiscoverPage(DiscoverBasePage):
             self._load_top_games()
 
     def _on_search_activate(self, _source) -> None:
-        text = self._search_entry.get_text().strip()
+        entry = self._search_entry
+        if entry is None:
+            return
+        text = entry.get_text().strip()
         if text:
             self._begin_search(text, after=None, append=False)
         else:
@@ -492,7 +495,7 @@ class DiscoverPage(DiscoverBasePage):
         if self._search_footer_row is not None:
             self._clear_focus()
             parent = self._search_footer_row.get_parent()
-            if parent is not None:
+            if isinstance(parent, Gtk.ListBox):
                 parent.remove(self._search_footer_row)
             self._search_footer_row = None
 

@@ -33,10 +33,11 @@ import shutil
 import tempfile
 import threading
 from collections import OrderedDict
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from time import monotonic, time
-from typing import Any, Callable
+from time import monotonic
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -236,13 +237,15 @@ class JsonTtlCache:
         try:
             fetched = datetime.fromisoformat(fetched_at)
             if fetched.tzinfo is None:
-                fetched = fetched.replace(tzinfo=timezone.utc)
-            return (datetime.now(timezone.utc) - fetched).total_seconds()
+                fetched = fetched.replace(tzinfo=UTC)
+            return (datetime.now(UTC) - fetched).total_seconds()
         except (TypeError, ValueError):
             return None
 
     def get(self, *, allow_stale: bool = False) -> Any | None:
         data = self._file.read()
+        if not isinstance(data, dict):
+            return None
         age = self._entry_age(data)
         if age is None or (not allow_stale and age > self.ttl):
             return None
@@ -256,7 +259,7 @@ class JsonTtlCache:
         return self._file.write(
             {
                 "schema": self.schema_version,
-                "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "fetched_at": datetime.now(UTC).isoformat(),
                 "data": data,
             }
         )

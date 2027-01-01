@@ -29,8 +29,9 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from time import monotonic
+from typing import Any
 
 import requests
 from gi.repository import GLib
@@ -101,7 +102,7 @@ class TwitchAPI:
                 expires_in = data.get(
                     "expires_in", TWITCH_TOKEN_EXPIRY_FALLBACK_SECONDS
                 )
-                self.token_expires_at = datetime.now(timezone.utc) + timedelta(
+                self.token_expires_at = datetime.now(UTC) + timedelta(
                     seconds=expires_in
                 )
                 self._save_token_cache()
@@ -118,7 +119,7 @@ class TwitchAPI:
             if (
                 self.access_token is None
                 or self.token_expires_at is None
-                or datetime.now(timezone.utc) >= self.token_expires_at
+                or datetime.now(UTC) >= self.token_expires_at
             ):
                 self._get_access_token()
 
@@ -131,7 +132,9 @@ class TwitchAPI:
             self._token_cache.clear()
             logger.debug("Invalidated cached token")
 
-    def _request_with_auth(self, method, url, **kwargs):
+    def _request_with_auth(
+        self, method: str, url: str, **kwargs: Any
+    ) -> requests.Response:
         """Make an authenticated request, retrying once on a 401 response."""
         self._ensure_access_token()
         headers = dict(kwargs.pop("headers", {}) or {})
@@ -162,6 +165,10 @@ class TwitchAPI:
                     headers["Authorization"] = f"Bearer {self.access_token}"
                     continue
                 raise
+        # Unreachable: the final attempt always returns or raises above.
+        raise requests.exceptions.RetryError(
+            f"exhausted retries for {method} {url}"
+        )
 
     def _load_token_cache(self):
         if self._token_loaded:

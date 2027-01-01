@@ -69,9 +69,12 @@ def _parse_hex(color: str) -> tuple[float, float, float] | None:
     if len(clean) != 6:
         return None
     try:
-        return tuple(int(clean[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+        red, green, blue = (
+            int(clean[i : i + 2], 16) / 255.0 for i in (0, 2, 4)
+        )
     except ValueError:
         return None
+    return (red, green, blue)
 
 
 def clamp_color(color: str, dark: bool) -> str:
@@ -104,4 +107,4 @@ def clamp_color(color: str, dark: bool) -> str:
     r = max(0.0, min(1.0, r))
     g = max(0.0, min(1.0, g))
     b = max(0.0, min(1.0, b))
-    return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
