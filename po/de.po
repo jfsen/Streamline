@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: streamline 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 17:52+0100\n"
+"POT-Creation-Date: 2027-01-01 18:39+0100\n"
 "PO-Revision-Date: 2026-12-29 17:08+0100\n"
 "Last-Translator: jfsen\n"
 "Language-Team: none\n"
@@ -445,16 +445,16 @@ msgstr "Raumstatus"
 msgid "Detach chat"
 msgstr "Chat ausgliedern"
 
-#: src/chat/page.py:404
+#: src/chat/page.py:400
 msgid "Connecting to chat…"
 msgstr "Verbinde mit Chat…"
 
-#: src/chat/page.py:420
+#: src/chat/page.py:416
 #, python-brace-format
 msgid "Reconnecting… (attempt {})"
 msgstr "Verbinde neu… (Versuch {})"
 
-#: src/chat/page.py:430
+#: src/chat/page.py:426
 msgid "Disconnected."
 msgstr "Getrennt."
 
@@ -741,7 +741,7 @@ msgid "Are you sure you want to unfollow {}?"
 msgstr "Bist du sicher, dass du {} entfolgen möchtest?"
 
 #: src/dialogs.py:64 src/dialogs.py:81 src/dialogs.py:101
-#: src/preferences.py:304 src/preferences.py:334 src/window.py:658
+#: src/preferences.py:292 src/preferences.py:322 src/window.py:658
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -815,7 +815,7 @@ msgstr "Lade mehr…"
 msgid "Following"
 msgstr "Gefolgt"
 
-#: src/discover/channel_widgets.py:116 src/preferences.py:378 src/window.py:560
+#: src/discover/channel_widgets.py:116 src/preferences.py:366 src/window.py:560
 msgid "Could not reach the Twitch API"
 msgstr "Die Twitch-API ist nicht erreichbar"
 
@@ -1279,122 +1279,98 @@ msgstr ""
 "\n"
 "Der Flatpak-Build enthält Streamlink automatisch."
 
-#: src/preferences.py:45
-msgid "System"
-msgstr "System"
-
-#: src/preferences.py:46
-msgid "Light"
-msgstr "Hell"
-
-#: src/preferences.py:47
-msgid "Dark"
-msgstr "Dunkel"
-
-#: src/preferences.py:48
-msgid "Anthracite"
-msgstr "Anthrazit"
-
-#: src/preferences.py:49
-msgid "Justin"
-msgstr "Justin"
-
-#: src/preferences.py:50
-msgid "Oxide"
-msgstr "Oxide"
-
-#: src/preferences.py:105 src/preferences.py:108
+#: src/preferences.py:93 src/preferences.py:96
 msgid "Custom"
 msgstr "Eigen"
 
-#: src/preferences.py:108
+#: src/preferences.py:96
 msgid "High"
 msgstr "Hoch"
 
-#: src/preferences.py:108
+#: src/preferences.py:96
 msgid "Medium"
 msgstr "Mittel"
 
-#: src/preferences.py:108
+#: src/preferences.py:96
 msgid "Low"
 msgstr "Niedrig"
 
-#: src/preferences.py:116
+#: src/preferences.py:104
 #, python-brace-format
 msgid "{} minutes"
 msgstr "{} Minuten"
 
-#: src/preferences.py:287
+#: src/preferences.py:275
 msgid "Cache cleared"
 msgstr "Cache geleert"
 
-#: src/preferences.py:300 src/preferences.ui:194
+#: src/preferences.py:288 src/preferences.ui:194
 msgid "Export Backup"
 msgstr "Sicherung exportieren"
 
-#: src/preferences.py:303
+#: src/preferences.py:291
 msgid "Save"
 msgstr "Speichern"
 
-#: src/preferences.py:317
+#: src/preferences.py:305
 msgid "Error saving file"
 msgstr "Fehler beim Speichern der Datei"
 
-#: src/preferences.py:322
+#: src/preferences.py:310
 #, python-brace-format
 msgid "Backup saved to {}"
 msgstr "Sicherung gespeichert unter {}"
 
-#: src/preferences.py:325
+#: src/preferences.py:313
 #, python-brace-format
 msgid "Error saving file: {}"
 msgstr "Fehler beim Speichern der Datei: {}"
 
-#: src/preferences.py:330 src/preferences.ui:212 src/window.py:654
+#: src/preferences.py:318 src/preferences.ui:212 src/window.py:654
 msgid "Import Backup"
 msgstr "Sicherung importieren"
 
-#: src/preferences.py:333 src/window.py:657
+#: src/preferences.py:321 src/window.py:657
 msgid "Import"
 msgstr "Importieren"
 
-#: src/preferences.py:345 src/window.py:669
+#: src/preferences.py:333 src/window.py:669
 msgid "Error importing file"
 msgstr "Fehler beim Importieren der Datei"
 
-#: src/preferences.py:354 src/window.py:678
+#: src/preferences.py:342 src/window.py:678
 #, python-brace-format
 msgid "Error importing file: {}"
 msgstr "Fehler beim Importieren der Datei: {}"
 
-#: src/preferences.py:358 src/window.py:681
+#: src/preferences.py:346 src/window.py:681
 msgid "Invalid backup file"
 msgstr "Ungültige Sicherungsdatei"
 
-#: src/preferences.py:364 src/window.py:684
+#: src/preferences.py:352 src/window.py:684
 msgid "Backup restored"
 msgstr "Sicherung wiederhergestellt"
 
-#: src/preferences.py:373 src/window.py:688
+#: src/preferences.py:361 src/window.py:688
 msgid "No streamer names found in file"
 msgstr "Keine Streamer-Namen in der Datei gefunden"
 
-#: src/preferences.py:380
+#: src/preferences.py:368
 #, python-brace-format
 msgid "Added {} streamer(s)"
 msgstr "{} Streamer hinzugefügt"
 
-#: src/preferences.py:382
+#: src/preferences.py:370
 #, python-brace-format
 msgid " ({} invalid)"
 msgstr " ({} ungültig)"
 
-#: src/preferences.py:386
+#: src/preferences.py:374
 #, python-brace-format
 msgid "{} invalid streamer name(s)"
 msgstr "{} ungültige Streamernamen"
 
-#: src/preferences.py:389
+#: src/preferences.py:377
 msgid "All streamers already followed"
 msgstr "Allen Streamern wird bereits gefolgt"
 
@@ -1670,6 +1646,30 @@ msgstr "Oben anheften"
 #: src/streamer_menu.py:164
 msgid "Unpin from Top"
 msgstr "Nicht mehr anheften"
+
+#: src/theme.py:70
+msgid "System"
+msgstr "System"
+
+#: src/theme.py:71
+msgid "Light"
+msgstr "Hell"
+
+#: src/theme.py:72
+msgid "Dark"
+msgstr "Dunkel"
+
+#: src/theme.py:73
+msgid "Anthracite"
+msgstr "Anthrazit"
+
+#: src/theme.py:74
+msgid "Justin"
+msgstr "Justin"
+
+#: src/theme.py:75
+msgid "Oxide"
+msgstr "Oxide"
 
 #: src/vod_page.py:58
 #, python-brace-format

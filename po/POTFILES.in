@@ -29,6 +29,7 @@ src/preferences.py
 src/preferences.ui
 src/streamer_list.py
 src/streamer_menu.py
+src/theme.py
 src/vod_page.py
 src/vod_page.ui
 src/window.py

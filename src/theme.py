@@ -19,6 +19,7 @@
 
 """Application theme management — system, light, dark, and custom CSS."""
 
+import gettext
 import logging
 
 import gi
@@ -28,9 +29,9 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gtk
 
-from .config import THEME_KEYS
 from .paths import APP_ID
 
+_ = gettext.gettext
 logger = logging.getLogger(__name__)
 _APP_CSS_LOADED = False
 
@@ -48,14 +49,39 @@ def ensure_app_css(display) -> None:
     )
 
 
-# Map custom theme keys (everything except system/light/dark) to
-# their bundled CSS resource paths.
+# Builtin themes use Adwaita palettes; custom themes use CSS files
+# bundled in the GResource.  To add a new custom theme:
+#   1. Create its .css file in src/css/
+#   2. Add it to src/streamline.gresource.xml
+#   3. Append its key to _CUSTOM_THEME_KEYS below
+# The preferences combo is built from THEME_KEYS.  Display labels are
+# looked up in _THEME_LABELS, falling back to a title-cased key.
+_BUILTIN_THEME_KEYS = ("system", "light", "dark")
+_CUSTOM_THEME_KEYS = ("anthracite", "justin", "oxide")
+THEME_KEYS = [*_BUILTIN_THEME_KEYS, *_CUSTOM_THEME_KEYS]
+
 _RESOURCE_PREFIX = "/" + APP_ID.replace(".", "/") + "/css"
 THEME_CSS = {
-    k: f"{_RESOURCE_PREFIX}/{k}.css"
-    for k in THEME_KEYS
-    if k not in ("system", "light", "dark")
+    k: f"{_RESOURCE_PREFIX}/{k}.css" for k in _CUSTOM_THEME_KEYS
 }
+
+
+_THEME_LABELS = {
+    "system": _("System"),
+    "light": _("Light"),
+    "dark": _("Dark"),
+    "anthracite": _("Anthracite"),
+    "justin": _("Justin"),
+    "oxide": _("Oxide"),
+}
+
+
+def theme_label(key: str) -> str:
+    """Return the display label for a theme key."""
+    label = _THEME_LABELS.get(key)
+    if label is not None:
+        return label
+    return key.replace("_", " ").replace("-", " ").title()
 
 
 class ThemeManager:

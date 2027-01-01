@@ -33,23 +33,11 @@ from .config import (
     AUTO_REFRESH_INTERVAL_CHOICES_SECONDS,
     PLAYER_KEYS,
     QUALITY_KEYS,
-    THEME_KEYS,
 )
+from .theme import THEME_KEYS, theme_label
 
 _ = gettext.gettext
 logger = logging.getLogger(__name__)
-
-
-def _theme_label(key: str) -> str:
-    labels = {
-        "system": _("System"),
-        "light": _("Light"),
-        "dark": _("Dark"),
-        "anthracite": _("Anthracite"),
-        "justin": _("Justin"),
-        "oxide": _("Oxide"),
-    }
-    return labels.get(key, key.capitalize())
 
 
 @Gtk.Template(resource_path="/org/jfsen/Streamline/preferences.ui")
@@ -108,7 +96,7 @@ class StreamlinePreferences(Adw.PreferencesDialog):
             Gtk.StringList.new([_("High"), _("Medium"), _("Low"), _("Custom")])
         )
         self.theme_row.set_model(
-            Gtk.StringList.new([_theme_label(k) for k in THEME_KEYS])
+            Gtk.StringList.new([theme_label(k) for k in THEME_KEYS])
         )
         self.auto_refresh_interval_row.set_model(
             Gtk.StringList.new(

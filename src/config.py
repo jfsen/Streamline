@@ -33,18 +33,6 @@ DEFAULT_WIDTH = 360
 DEFAULT_HEIGHT = 700
 SEARCH_MAX_WIDTH = 520
 
-# ── Themes ──────────────────────────────────────────────────
-# Builtin themes use Adwaita palettes; custom ones use .css files
-# bundled in the GResource.  To add a new custom theme:
-#   1. Create its .css file in src/css/
-#   2. Add it to src/streamline.gresource.xml
-#   3. Append its base name (without .css) to _CUSTOM_THEME_FILES
-# The preferences combo row is built from THEME_KEYS in code, so no
-# UI file changes are needed.
-
-_CUSTOM_THEME_FILES = ["anthracite", "justin", "oxide"]
-THEME_KEYS = ["system", "light", "dark"] + _CUSTOM_THEME_FILES
-
 # ── Player and playback ─────────────────────────────────────
 # Media player backends, stream quality presets and probe timeout.
 
