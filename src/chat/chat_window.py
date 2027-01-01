@@ -64,6 +64,7 @@ class ChatWindow(Adw.Window):
         self._overlay_style_manager = None
         self._overlay_display = None
         self._header_hide_timeout = None
+        self._cleaned_up = False
 
         label = "overlay" if overlay else "detached"
         logger.info("Creating %s chat window for #%s", label, streamer)
@@ -178,13 +179,26 @@ class ChatWindow(Adw.Window):
         """Clean up the chat connection and global styling hooks."""
         label = "Overlay" if self._overlay else "Detached"
         logger.info("%s chat window closed for #%s", label, self._streamer)
-        self._chat_page.cleanup()
+        self.cleanup()
+        return False  # Allow the window to close normally
+
+    def cleanup(self) -> None:
+        """Release the chat page, timers and styling hooks.  Idempotent."""
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
+        if self._chat_page is not None:
+            self._chat_page.cleanup()
+            self._chat_page = None
 
         if self._header_hide_timeout is not None:
             GLib.source_remove(self._header_hide_timeout)
             self._header_hide_timeout = None
 
-        if self._overlay_style_manager is not None and self._overlay_handler_id is not None:
+        if (
+            self._overlay_style_manager is not None
+            and self._overlay_handler_id is not None
+        ):
             try:
                 if self._overlay_style_manager.handler_is_connected(
                     self._overlay_handler_id
@@ -205,4 +219,3 @@ class ChatWindow(Adw.Window):
                     pass
             self._overlay_css_provider = None
             self._overlay_display = None
-        return False  # Allow the window to close normally

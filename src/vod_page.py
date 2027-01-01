@@ -74,7 +74,6 @@ class VODPage(Adw.NavigationPage):
         self.list_box.add_css_class("boxed-list")
         self.list_box.add_css_class("streamer-list")
 
-        self.connect("hidden", self._on_hidden)
         self.refresh_button.connect("clicked", self._on_refresh_clicked)
 
         self._show_thumbnails = True
@@ -88,8 +87,10 @@ class VODPage(Adw.NavigationPage):
 
     # ── Lifecycle ────────────────────────────────────────────
 
-    def _on_hidden(self, _page) -> None:
-        """Stop pending work and release settings handlers."""
+    def cleanup(self) -> None:
+        """Stop pending work and release settings handlers and list contents."""
+        if self._cleaned:
+            return
         self._cleaned = True
         if self._settings is not None and self._settings_handler_id is not None:
             try:
@@ -99,6 +100,9 @@ class VODPage(Adw.NavigationPage):
                 pass
         self._settings_handler_id = None
         self._settings = None
+        self._all_vods = []
+        self._shown_count = 0
+        self._show_more_row = None
         self._clear_list()
 
     def show_toast(self, message, timeout=2):

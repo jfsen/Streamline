@@ -748,10 +748,31 @@ class StreamlineWindow(Adw.ApplicationWindow):
 
     # ── Discover ─────────────────────────────────────────────
 
+    @staticmethod
+    def _release_page(page) -> None:
+        for attr in ("cleanup", "_cleanup"):
+            cleanup = getattr(page, attr, None)
+            if callable(cleanup):
+                try:
+                    cleanup()
+                except Exception:
+                    logger.debug("Page cleanup failed", exc_info=True)
+                break
+
     def _on_navigation_page_popped(self, _view, page) -> None:
-        cleanup = getattr(page, "_cleanup", None)
-        if callable(cleanup):
-            cleanup()
+        self._release_page(page)
+        for key, value in list(self._active_chats.items()):
+            if value is page:
+                del self._active_chats[key]
+
+    def _cleanup_navigation_pages(self) -> None:
+        try:
+            stack = self.navigation_view.get_navigation_stack()
+        except AttributeError:
+            return
+        pages = [stack.get_item(i) for i in range(stack.get_n_items())]
+        for page in pages:
+            self._release_page(page)
 
     def _find_discover_page(self):
         """Return the Discover page already in the navigation stack, if any."""
@@ -896,7 +917,19 @@ class StreamlineWindow(Adw.ApplicationWindow):
                 visible = self.navigation_view.get_visible_page()
             except AttributeError:
                 pass
-            if existing is not visible:
+            if existing is visible:
+                return
+            pages = []
+            try:
+                stack = self.navigation_view.get_navigation_stack()
+                pages = [
+                    stack.get_item(i) for i in range(stack.get_n_items())
+                ]
+            except AttributeError:
+                pass
+            if existing in pages:
+                self.navigation_view.pop_to_page(existing)
+            else:
                 self.navigation_view.push(existing)
         elif hasattr(existing, "present"):
             existing.present()
@@ -919,13 +952,8 @@ class StreamlineWindow(Adw.ApplicationWindow):
             twitch=self.twitch,
             enable_detach=True,
         )
-        page.connect("hidden", self._on_chat_page_hidden, streamer)
         self._active_chats[streamer] = page
         self.navigation_view.push(page)
-
-    def _on_chat_page_hidden(self, page, streamer):
-        if self._active_chats.get(streamer) is page:
-            del self._active_chats[streamer]
 
     def _open_chat_window(self, streamer, overlay: bool):
         existing = self._active_chats.get(streamer)
@@ -974,6 +1002,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
     def _on_close_request(self, _window):
         self._auto_refresher.stop()
         self.row_manager.shutdown()
+        self._cleanup_navigation_pages()
         if self._preferences is not None:
             try:
                 self._preferences.cleanup()
@@ -981,10 +1010,10 @@ class StreamlineWindow(Adw.ApplicationWindow):
                 pass
             self._preferences = None
         for chat in list(self._active_chats.values()):
-            cleanup = getattr(chat, "cleanup", None)
-            if cleanup is not None:
+            self._release_page(chat)
+            if isinstance(chat, Gtk.Window):
                 try:
-                    cleanup()
+                    chat.close()
                 except Exception:
                     pass
         self._active_chats.clear()

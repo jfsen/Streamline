@@ -191,7 +191,6 @@ class ChatPage(Adw.NavigationPage):
         self._toplevel_root = None
         self._toplevel_active_id: int | None = None
 
-        self.connect("hidden", self._on_hidden)
         self.connect("map", self._on_map)
 
         # ── Emotes + IRC ────────────────────────────────────
@@ -342,9 +341,6 @@ class ChatPage(Adw.NavigationPage):
         """
         if window.is_active() and self._msg_box is not None:
             self._msg_box.queue_resize()
-
-    def _on_hidden(self, _page) -> None:
-        self.cleanup()
 
     def cleanup(self) -> None:
         """Stop chat and release resources.  Idempotent."""

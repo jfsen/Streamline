@@ -93,15 +93,21 @@ class ClipPage(Adw.NavigationPage):
         )
         self.filter_button.set_popover(self._filter_popover)
 
-        self.connect("hidden", self._on_hidden)
         self.refresh_button.connect("clicked", self._on_refresh_clicked)
         self._load_clips()
 
     # ── Lifecycle ────────────────────────────────────────────
 
-    def _on_hidden(self, _page) -> None:
+    def cleanup(self) -> None:
         """Stop pending work and release list contents."""
+        if self._cleaned:
+            return
         self._cleaned = True
+        self._load_gen += 1
+        self._all_clips = []
+        self._visible_clips = []
+        self._shown_count = 0
+        self._show_more_row = None
         self._clear_list()
 
     def show_toast(self, message, timeout=2):

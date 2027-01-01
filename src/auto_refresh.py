@@ -47,6 +47,7 @@ class AutoRefresher:
     def __init__(self, window):
         self._window = window
         self._timer_id = None
+        self._retry_id = None
         self._retry_pending = False
         self._fetch_in_progress = False
 
@@ -79,6 +80,7 @@ class AutoRefresher:
     def stop(self):
         """Stop the timer, disconnect settings handlers and drop the window."""
         self._stop_timer()
+        self._stop_retry()
         w = self._window
         if w is not None:
             for handler_id in self._settings_handler_ids:
@@ -136,18 +138,29 @@ class AutoRefresher:
 
     def _on_error(self, exc: BaseException):
         self._fetch_in_progress = False
+        if self._window is None:
+            return
         if isinstance(exc, requests.RequestException):
             logger.warning("Auto-refresh failed (network): %s", exc)
             if not self._retry_pending:
                 self._retry_pending = True
-                GLib.timeout_add(
+                self._retry_id = GLib.timeout_add(
                     AUTO_REFRESH_RETRY_DELAY_MS, self._retry_refresh
                 )
         else:
             logger.warning("Auto-refresh failed: %s", exc)
 
+    def _stop_retry(self):
+        if self._retry_id is not None:
+            try:
+                GLib.source_remove(self._retry_id)
+            except Exception:
+                pass
+            self._retry_id = None
+
     def _retry_refresh(self):
         """One-shot retry after a network failure (e.g. resume from suspend)."""
+        self._retry_id = None
         logger.debug("Retrying auto-refresh after network error")
         self._start_fetch()
         return GLib.SOURCE_REMOVE

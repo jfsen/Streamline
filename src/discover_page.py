@@ -518,7 +518,6 @@ class _DiscoverBasePage(Adw.NavigationPage):
         display = parent.get_display() if parent is not None else self.get_display()
         ensure_app_css(display)
         self._build_scaffold(title)
-        self.connect("destroy", self._on_destroy)
 
     def _read_languages(self) -> tuple[str, ...]:
         if self._settings is None:
@@ -606,6 +605,8 @@ class _DiscoverBasePage(Adw.NavigationPage):
             GLib.idle_add(self._restore_scroll, value)
 
     def show_toast(self, message: str, timeout: int = 2) -> None:
+        if self._toast_overlay is None:
+            return
         toast = Adw.Toast.new(message)
         toast.set_timeout(timeout)
         self._toast_overlay.add_toast(toast)
@@ -649,9 +650,6 @@ class _DiscoverBasePage(Adw.NavigationPage):
     def _on_display_settings_updated(self) -> None:
         """Hook for pages reacting to profile/thumbnail setting changes."""
 
-    def _on_destroy(self, _widget) -> None:
-        self._cleanup()
-
     def _cleanup(self) -> None:
         """Release settings handlers and pending work once the page is gone."""
         if self._destroyed:
@@ -680,6 +678,13 @@ class _DiscoverBasePage(Adw.NavigationPage):
             except Exception:
                 pass
             self._language_dialog = None
+        if self._scrolled is not None:
+            self._scrolled.set_child(None)
+            self._scrolled = None
+        if self._toast_overlay is not None:
+            self._toast_overlay.set_child(None)
+            self._toast_overlay = None
+        self._language_button = None
         self._on_destroyed()
 
     def _on_destroyed(self) -> None:
@@ -747,6 +752,17 @@ class DiscoverPage(_DiscoverBasePage):
         self._games_gen += 1
         self._search_generation += 1
         self._search_inflight_key = None
+        self._games = None
+        self._games_list_box = None
+        self._games_show_more_row = None
+        self._search_channels = []
+        self._search_online_group = None
+        self._search_online_list = None
+        self._search_offline_group = None
+        self._search_offline_list = None
+        self._search_empty_list = None
+        self._search_footer_row = None
+        self._search_entry = None
 
     def _on_languages_updated(self) -> None:
         if self._search_text:
@@ -1279,6 +1295,11 @@ class CategoryPage(_DiscoverBasePage):
 
     def _on_destroyed(self) -> None:
         self._request_gen += 1
+        self._streams = []
+        self._cursor = None
+        self._list_box = None
+        self._show_more_row = None
+        self._loading_row = None
 
     def _on_display_settings_updated(self) -> None:
         if self._list_box is None or not self._streams:
