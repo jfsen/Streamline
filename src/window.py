@@ -898,7 +898,6 @@ class StreamlineWindow(Adw.ApplicationWindow):
         return ChatOptions(
             alternating_bg=s.get_boolean("chat-alternating-background"),
             disable_emote_animations=s.get_boolean("chat-disable-emote-animations"),
-            theme=s.get_string("theme"),
             highlight_first_msg=s.get_boolean("chat-highlight-first-msg"),
             highlight_mod=s.get_boolean("chat-highlight-mod"),
             highlight_vip=s.get_boolean("chat-highlight-vip"),

@@ -287,10 +287,6 @@ class ChatPage(Adw.NavigationPage):
         self._scroller.jump_to_bottom()
 
     def _resolve_dark(self) -> bool:
-        if self.options.theme == "light":
-            return False
-        if self.options.theme == "dark":
-            return True
         return Adw.StyleManager.get_default().get_dark()
 
     def _on_style_dark_changed(self, _style_manager, _pspec) -> None:

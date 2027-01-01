@@ -149,7 +149,6 @@ class ChatOptions:
 
     alternating_bg: bool = False
     disable_emote_animations: bool = False
-    theme: str = "system"
     highlight_first_msg: bool = True
     highlight_mod: bool = False
     highlight_vip: bool = False
