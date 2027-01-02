@@ -74,10 +74,10 @@ class ResponsiveCardGrid(Gtk.Widget):
 
     # ── Geometry ────────────────────────────────────────────
 
-    def _column_count(self, width: int) -> int:
+    def _column_count(self, width: int, min_width: int) -> int:
         if width <= 0:
             return 1
-        fit = (width + self._spacing) // (self._min_width + self._spacing)
+        fit = (width + self._spacing) // (min_width + self._spacing)
         return max(1, min(self._max_columns, fit))
 
     def _column_layout(
@@ -130,22 +130,19 @@ class ResponsiveCardGrid(Gtk.Widget):
         if not self._cards:
             return 0, 0, -1, -1
 
+        minimum_width, natural_width = self._card_extents()
+        card_min = max(self._min_width, minimum_width)
+
         if orientation == Gtk.Orientation.HORIZONTAL:
-            minimum, natural = self._card_extents()
-            return (
-                max(self._min_width, minimum),
-                min(max(self._min_width, natural), self._max_width),
-                -1,
-                -1,
-            )
+            natural = min(max(card_min, natural_width), self._max_width)
+            return card_min, natural, -1, -1
 
         if for_size > 0:
             width = for_size
         else:
-            _minimum, natural_width = self._card_extents()
-            width = max(self._min_width, natural_width)
-        width = min(width, self._max_width)
-        columns = self._column_count(width)
+            width = max(card_min, natural_width)
+        width = max(min(width, self._max_width), card_min)
+        columns = self._column_count(width, card_min)
         widths, _offsets = self._column_layout(width, columns)
         heights = self._row_heights(self._cards, widths, columns)
         total = sum(heights) + self._spacing * max(0, len(heights) - 1)
@@ -154,9 +151,11 @@ class ResponsiveCardGrid(Gtk.Widget):
     def do_size_allocate(self, width, height, baseline):
         if not self._cards:
             return
-        effective_width = min(width, self._max_width)
+        minimum_width, _natural_width = self._card_extents()
+        card_min = max(self._min_width, minimum_width)
+        effective_width = max(min(width, self._max_width), card_min)
         left = max(0, (width - effective_width) // 2)
-        columns = self._column_count(effective_width)
+        columns = self._column_count(effective_width, card_min)
         widths, offsets = self._column_layout(effective_width, columns)
         heights = self._row_heights(self._cards, widths, columns)
         y = 0

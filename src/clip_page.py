@@ -391,7 +391,12 @@ class ClipPage(Adw.NavigationPage):
 
         meta_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         meta_row.set_margin_top(2)
-        meta_label = Gtk.Label(label=self._clip_meta(clip), xalign=0, hexpand=True)
+        meta_label = Gtk.Label(
+            label=self._clip_meta(clip),
+            xalign=0,
+            hexpand=True,
+            ellipsize=Pango.EllipsizeMode.END,
+        )
         meta_label.add_css_class("dim-label")
         meta_label.add_css_class("caption")
         meta_row.append(meta_label)
