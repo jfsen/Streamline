@@ -44,6 +44,8 @@ from .config import (
     DEFAULT_WIDTH,
     MIN_HEIGHT,
     MIN_WIDTH,
+    ROW_LIST_MARGIN,
+    ROW_LIST_MAX_WIDTH,
     SEARCH_MAX_WIDTH,
 )
 from .credentials_loader import load_twitch_credentials
@@ -81,6 +83,7 @@ class StreamlineWindow(Adw.ApplicationWindow):
     online_group = Gtk.Template.Child()
     offline_group = Gtk.Template.Child()
     search_empty_group = Gtk.Template.Child()
+    search_empty_clamp = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
     discover_button = Gtk.Template.Child()
     streamer_search_revealer = Gtk.Template.Child()
@@ -149,12 +152,11 @@ class StreamlineWindow(Adw.ApplicationWindow):
         self.offline_list.add_css_class("streamer-list")
         self.offline_list.set_selection_mode(Gtk.SelectionMode.NONE)
 
-        # Must be created before adding lists to groups, because it inserts
-        # custom headers as each group's first child.
+        # Builds the section headers and places the lists/grids in the groups.
         self.row_manager = StreamerRowManager(self)
-        self.pinned_group.add(self.pinned_list)
-        self.online_group.add(self.online_list)
-        self.offline_group.add(self.offline_list)
+        self.search_empty_clamp.set_maximum_size(ROW_LIST_MAX_WIDTH)
+        self.search_empty_clamp.set_margin_start(ROW_LIST_MARGIN)
+        self.search_empty_clamp.set_margin_end(ROW_LIST_MARGIN)
 
         self.player = StreamPlayer(self)
 

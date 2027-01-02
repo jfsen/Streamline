@@ -94,7 +94,9 @@
                         <property name="hexpand">True</property>
                         <property name="vexpand">True</property>
                         <child>
-                          <object class="AdwPreferencesPage">
+                          <object class="GtkBox" id="streamer_sections">
+                            <property name="orientation">vertical</property>
+                            <property name="hexpand">true</property>
                             <child>
                               <object class="AdwPreferencesGroup" id="pinned_group">
                                 <property name="visible">False</property>
@@ -107,14 +109,20 @@
                               <object class="AdwPreferencesGroup" id="offline_group" />
                             </child>
                             <child>
-                              <object class="AdwPreferencesGroup" id="search_empty_group">
+                              <object class="AdwClamp" id="search_empty_clamp">
                                 <property name="visible">False</property>
+                                <property name="hexpand">True</property>
                                 <child>
-                                  <object class="AdwActionRow">
-                                    <property
-                                                                            name="title"
-                                                                            translatable="yes"
-                                                                        >No streamers found</property>
+                                  <object class="AdwPreferencesGroup" id="search_empty_group">
+                                    <property name="visible">False</property>
+                                    <child>
+                                      <object class="AdwActionRow">
+                                        <property
+                                                                                name="title"
+                                                                                translatable="yes"
+                                                                            >No streamers found</property>
+                                      </object>
+                                    </child>
                                   </object>
                                 </child>
                               </object>

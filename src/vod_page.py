@@ -28,7 +28,10 @@ from gi.repository import Adw, GLib, Gtk, Pango
 
 from . import paths
 from .cache import CACHE_SCHEMA_VERSION, JsonFile
+from .card_grid import ResponsiveCardGrid, build_show_more_footer
 from .config import (
+    ROW_LIST_MARGIN,
+    ROW_LIST_MAX_WIDTH,
     THUMBNAIL_DISPLAY_HEIGHT,
     VOD_CACHE_TTL_SECONDS,
     VOD_PAGE_SIZE,
@@ -50,6 +53,8 @@ class VODPage(Adw.NavigationPage):
     __gtype_name__ = "VODPage"
 
     # Template children
+    content_box = Gtk.Template.Child()
+    list_clamp = Gtk.Template.Child()
     list_box = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
     refresh_button = Gtk.Template.Child()
@@ -70,9 +75,13 @@ class VODPage(Adw.NavigationPage):
         self._shown_count = 0
         self._show_more_row = None
 
+        self.list_clamp.set_maximum_size(ROW_LIST_MAX_WIDTH)
+        self.list_clamp.set_margin_start(ROW_LIST_MARGIN)
+        self.list_clamp.set_margin_end(ROW_LIST_MARGIN)
         self.list_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.list_box.add_css_class("boxed-list")
         self.list_box.add_css_class("streamer-list")
+        self._grid = ResponsiveCardGrid()
 
         self.refresh_button.connect("clicked", self._on_refresh_clicked)
 
@@ -102,7 +111,6 @@ class VODPage(Adw.NavigationPage):
         self._settings = None
         self._all_vods = []
         self._shown_count = 0
-        self._show_more_row = None
         self._clear_list()
 
     def show_toast(self, message, timeout=2):
@@ -151,12 +159,31 @@ class VODPage(Adw.NavigationPage):
 
     # ── Loading ──────────────────────────────────────────────
 
+    def _use_grid(self, enabled: bool) -> None:
+        self.list_clamp.set_visible(not enabled)
+        if enabled:
+            if self._grid.get_parent() is None:
+                self.content_box.append(self._grid)
+        elif self._grid.get_parent() is not None:
+            self.content_box.remove(self._grid)
+
     def _clear_list(self) -> None:
+        self._remove_show_more()
         while row := self.list_box.get_first_child():
             self.list_box.remove(row)
+        self._grid.clear()
+
+    def _remove_show_more(self) -> None:
+        if self._show_more_row is not None:
+            parent = self._show_more_row.get_parent()
+            if parent is not None:
+                parent.remove(self._show_more_row)
+            self._show_more_row = None
 
     def _show_spinner(self) -> None:
         self._clear_list()
+        self._use_grid(False)
+        self.list_box.add_css_class("boxed-list")
         row = Adw.ActionRow(title=_("Loading VODs…"))
         spinner = Gtk.Spinner(spinning=True)
         row.add_prefix(spinner)
@@ -164,6 +191,8 @@ class VODPage(Adw.NavigationPage):
 
     def _show_error_row(self, title, subtitle) -> None:
         self._clear_list()
+        self._use_grid(False)
+        self.list_box.add_css_class("boxed-list")
         row = Adw.ActionRow(title=title, subtitle=subtitle)
         row.set_activatable(True)
         row.add_prefix(Gtk.Image.new_from_icon_name("network-error-symbolic"))
@@ -289,7 +318,7 @@ class VODPage(Adw.NavigationPage):
             xalign=0,
             wrap=True,
             wrap_mode=Pango.WrapMode.WORD,
-            max_width_chars=50,
+            max_width_chars=28,
             ellipsize=Pango.EllipsizeMode.END,
             lines=2,
         )
@@ -331,19 +360,13 @@ class VODPage(Adw.NavigationPage):
         """Store VODs and render the first page."""
         self._all_vods = vods
         self._shown_count = 0
-        self._show_more_row = None
         self._render_initial(vods)
 
     def _render_initial(self, vods) -> None:
-        self.list_box.set_visible(False)
         self._clear_list()
 
-        if self._show_thumbnails:
-            self.list_box.remove_css_class("boxed-list")
-        else:
-            self.list_box.add_css_class("boxed-list")
-
         if not vods:
+            self._use_grid(False)
             self.list_box.add_css_class("boxed-list")
             row = Adw.ActionRow(
                 title=_("No VODs found"),
@@ -351,63 +374,41 @@ class VODPage(Adw.NavigationPage):
             )
             row.add_prefix(Gtk.Image.new_from_icon_name("video-x-generic-symbolic"))
             self.list_box.append(row)
-            self.list_box.set_visible(True)
             return
 
-        count = min(VOD_PAGE_SIZE, len(vods))
-        for vod in vods[:count]:
+        if self._show_thumbnails:
+            self._use_grid(True)
+            count = min(VOD_PAGE_SIZE, len(vods))
+            for vod in vods[:count]:
+                self._grid.append_card(self._build_vod_row(vod))
+            self._shown_count = count
+            if count < len(vods):
+                self._append_show_more()
+            return
+
+        self._use_grid(False)
+        self.list_box.add_css_class("boxed-list")
+        for vod in vods:
             self.list_box.append(self._build_vod_row(vod))
-        self._shown_count = count
-
-        if not self._show_thumbnails:
-            # No thumbnail downloads to stagger — render everything at once.
-            for vod in vods[count:]:
-                self.list_box.append(self._build_vod_row(vod))
-            self._shown_count = len(vods)
-        elif count < len(vods):
-            self._append_show_more()
-
-        self.list_box.set_visible(True)
+        self._shown_count = len(vods)
 
     def _on_show_more(self, *_args) -> None:
         """Append the next batch of VODs without rebuilding."""
-        if self._show_more_row is not None:
-            parent = self._show_more_row.get_parent()
-            if isinstance(parent, Gtk.ListBox):
-                parent.remove(self._show_more_row)
-            self._show_more_row = None
-
+        self._remove_show_more()
         start = self._shown_count
         end = min(start + VOD_PAGE_SIZE, len(self._all_vods))
         for vod in self._all_vods[start:end]:
-            self.list_box.append(self._build_vod_row(vod))
+            self._grid.append_card(self._build_vod_row(vod))
         self._shown_count = end
 
         if end < len(self._all_vods):
             self._append_show_more()
 
-    def _build_show_more_row(self) -> Gtk.Widget:
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        inner.add_css_class("card")
-        inner.add_css_class("show-more-card")
-
-        center = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-        center.set_size_request(-1, 48)
-        label = Gtk.Label(label=_("Show more…"))
-        label.set_halign(Gtk.Align.CENTER)
-        center.append(label)
-        inner.append(center)
-
-        click = Gtk.GestureClick.new()
-        click.connect("released", lambda *_args: self._on_show_more())
-        inner.add_controller(click)
-        return inner
-
     def _append_show_more(self) -> None:
-        wrapper = Gtk.ListBoxRow()
-        wrapper.set_child(self._build_show_more_row())
-        self._show_more_row = wrapper
-        self.list_box.append(wrapper)
+        self._remove_show_more()
+        footer = build_show_more_footer(_("Show more…"), self._on_show_more)
+        self._show_more_row = footer
+        self.content_box.append(footer)
 
     # ── Actions ──────────────────────────────────────────────
 

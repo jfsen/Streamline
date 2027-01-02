@@ -35,6 +35,7 @@ streamline_sources = [
     'auto_refresh.py',
     'backup.py',
     'cache.py',
+    'card_grid.py',
     'cli.py',
     'clip_page.py',
     'config.py',

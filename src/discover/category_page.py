@@ -26,6 +26,11 @@ import logging
 
 from gi.repository import Adw, Gtk
 
+from ..card_grid import (
+    ResponsiveCardGrid,
+    build_show_more_card,
+    build_show_more_footer,
+)
 from ..config import (
     DISCOVER_CATEGORY_REFRESH_COOLDOWN_SECONDS,
     DISCOVER_FETCH_LIMIT,
@@ -59,8 +64,10 @@ class CategoryPage(DiscoverBasePage):
         self._streams: list[dict] = []
         self._shown_count = 0
         self._list_box: Gtk.ListBox | None = None
-        self._show_more_row: Gtk.ListBoxRow | None = None
-        self._loading_row: Gtk.ListBoxRow | None = None
+        self._grid: ResponsiveCardGrid | None = None
+        self._grid_container: Gtk.Box | None = None
+        self._show_more_row: Gtk.Widget | None = None
+        self._loading_row: Gtk.Widget | None = None
 
         super().__init__(parent, game_name, service, player)
         self._load_page(reset=True)
@@ -70,18 +77,26 @@ class CategoryPage(DiscoverBasePage):
         self._streams = []
         self._cursor = None
         self._list_box = None
+        self._grid = None
+        self._grid_container = None
         self._show_more_row = None
         self._loading_row = None
 
     def _on_display_settings_updated(self) -> None:
-        if self._list_box is None or not self._streams:
+        if not self._streams:
             return
         scroll = self._scroll_value()
         self._clear_focus()
         self._remove_show_more()
         self._remove_loading_row()
-        while child := self._list_box.get_first_child():
-            self._list_box.remove(child)
+        if self._list_box is not None:
+            while child := self._list_box.get_first_child():
+                self._list_box.remove(child)
+        if self._grid is not None:
+            self._grid.clear()
+        self._list_box = None
+        self._grid = None
+        self._grid_container = None
         self._shown_count = 0
         self._reveal_next_streams()
         self._restore_scroll_soon(scroll)
@@ -135,6 +150,8 @@ class CategoryPage(DiscoverBasePage):
             self._streams = []
             self._shown_count = 0
             self._list_box = None
+            self._grid = None
+            self._grid_container = None
             self._show_more_row = None
             self._loading_row = None
             self._set_content(loading_page(_("Loading streams…")))
@@ -181,25 +198,31 @@ class CategoryPage(DiscoverBasePage):
                 return
             self._streams = list(streams)
             self._shown_count = 0
-            self._ensure_list_page()
         else:
             self._streams.extend(streams)
 
         self._reveal_next_streams()
 
     def _reveal_next_streams(self) -> None:
-        list_box = self._list_box
-        if list_box is None:
-            list_box = self._ensure_list_page()
         start = self._shown_count
         end = min(start + DISCOVER_PAGE_SIZE, len(self._streams))
-        for stream in self._streams[start:end]:
-            wrapper = Gtk.ListBoxRow()
-            if self._show_discover_images:
-                wrapper.set_child(build_stream_card(self, stream))
-            else:
+        if self._show_discover_images:
+            if self._grid is None:
+                self._grid = ResponsiveCardGrid()
+                container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                container.append(self._grid)
+                self._grid_container = container
+                self._set_content(container)
+            for stream in self._streams[start:end]:
+                self._grid.append_card(build_stream_card(self, stream))
+        else:
+            list_box = self._list_box
+            if list_box is None:
+                list_box = self._ensure_list_page()
+            for stream in self._streams[start:end]:
+                wrapper = Gtk.ListBoxRow()
                 wrapper.set_child(build_compact_stream_card(self, stream))
-            list_box.append(wrapper)
+                list_box.append(wrapper)
         self._shown_count = end
         self._remove_show_more()
         if self._shown_count < len(self._streams) or self._cursor:
@@ -249,34 +272,49 @@ class CategoryPage(DiscoverBasePage):
     def _remove_show_more(self) -> None:
         if self._show_more_row is not None:
             parent = self._show_more_row.get_parent()
-            if isinstance(parent, Gtk.ListBox):
+            if parent is not None:
                 parent.remove(self._show_more_row)
             self._show_more_row = None
 
     def _append_show_more(self) -> None:
+        self._remove_show_more()
+        if self._show_discover_images:
+            if self._grid_container is None:
+                return
+            footer = build_show_more_footer(
+                _("Show more…"), lambda: self._load_page(reset=False)
+            )
+            self._show_more_row = footer
+            self._grid_container.append(footer)
+            return
         if self._list_box is None:
             return
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        inner.add_css_class("card")
-        inner.add_css_class("show-more-card")
-        center = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-        center.set_size_request(-1, 48)
-        label = Gtk.Label(label=_("Show more…"))
-        label.set_halign(Gtk.Align.CENTER)
-        center.append(label)
-        inner.append(center)
-        click = Gtk.GestureClick.new()
-        click.connect("released", lambda *_args: self._load_page(reset=False))
-        inner.add_controller(click)
         wrapper = Gtk.ListBoxRow()
-        wrapper.set_child(inner)
+        wrapper.set_child(
+            build_show_more_card(
+                _("Show more…"), lambda: self._load_page(reset=False)
+            )
+        )
         self._show_more_row = wrapper
         self._list_box.append(wrapper)
 
     def _append_loading_row(self) -> None:
+        self._remove_loading_row()
+        if self._show_discover_images:
+            if self._grid_container is None:
+                return
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.add_css_class("card")
+            row.set_halign(Gtk.Align.CENTER)
+            row.set_margin_top(4)
+            row.set_margin_bottom(12)
+            row.append(Gtk.Spinner(spinning=True))
+            row.append(Gtk.Label(label=_("Loading more…")))
+            self._loading_row = row
+            self._grid_container.append(row)
+            return
         if self._list_box is None:
             return
-        self._remove_loading_row()
         row = Adw.ActionRow(title=_("Loading more…"))
         row.add_prefix(Gtk.Spinner(spinning=True))
         wrapper = Gtk.ListBoxRow()
@@ -287,6 +325,6 @@ class CategoryPage(DiscoverBasePage):
     def _remove_loading_row(self) -> None:
         if self._loading_row is not None:
             parent = self._loading_row.get_parent()
-            if isinstance(parent, Gtk.ListBox):
+            if parent is not None:
                 parent.remove(self._loading_row)
             self._loading_row = None

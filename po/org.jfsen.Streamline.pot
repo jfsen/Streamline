@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: org.jfsen.Streamline\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 00:08+0100\n"
+"POT-Creation-Date: 2027-01-02 00:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: data/org.jfsen.Streamline.desktop.in:2
-#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:189
+#: data/org.jfsen.Streamline.metainfo.xml.in:7 src/window.py:190
 #: src/window.ui:6
 msgid "Streamline"
 msgstr ""
@@ -611,83 +611,84 @@ msgstr ""
 msgid "Total: {} online, {} offline (of {} followed)"
 msgstr ""
 
-#: src/clip_page.py:47
+#: src/clip_page.py:48
 msgid "All time"
 msgstr ""
 
-#: src/clip_page.py:48
+#: src/clip_page.py:49
 msgid "Last 24 hours"
 msgstr ""
 
-#: src/clip_page.py:49
+#: src/clip_page.py:50
 msgid "Last 7 days"
 msgstr ""
 
-#: src/clip_page.py:50
+#: src/clip_page.py:51
 msgid "Last 30 days"
 msgstr ""
 
-#: src/clip_page.py:51
+#: src/clip_page.py:52
 msgid "Last 90 days"
 msgstr ""
 
-#: src/clip_page.py:69
+#: src/clip_page.py:71
 #, python-brace-format
 msgid "{}'s Clips"
 msgstr ""
 
-#: src/clip_page.py:197
+#: src/clip_page.py:220
 msgid "Loading clips…"
 msgstr ""
 
-#: src/clip_page.py:238 src/clip_page.py:280 src/clip_page.py:286
+#: src/clip_page.py:262 src/clip_page.py:304 src/clip_page.py:310
 msgid "Error Loading Clips"
 msgstr ""
 
-#: src/clip_page.py:239 src/vod_page.py:184
+#: src/clip_page.py:263 src/vod_page.py:210
 msgid "Twitch API is not configured."
 msgstr ""
 
-#: src/clip_page.py:281 src/discover/page_base.py:81 src/vod_page.py:215
+#: src/clip_page.py:305 src/discover/page_base.py:81 src/vod_page.py:241
 msgid "No internet connection. Check your network and try again."
 msgstr ""
 
-#: src/clip_page.py:300 src/vod_page.py:234 src/window.py:367
+#: src/clip_page.py:324 src/vod_page.py:260 src/window.py:368
 #, python-brace-format
 msgid "Please wait {}s before refreshing"
 msgstr ""
 
-#: src/clip_page.py:314
+#: src/clip_page.py:338
 #, python-brace-format
 msgid "{} views"
 msgstr ""
 
-#: src/clip_page.py:321
+#: src/clip_page.py:345
 msgid "Play clip"
 msgstr ""
 
-#: src/clip_page.py:327
+#: src/clip_page.py:351
 msgid "Open clip in browser"
 msgstr ""
 
-#: src/clip_page.py:351 src/clip_page.py:380
+#: src/clip_page.py:375 src/clip_page.py:404
 msgid "Untitled clip"
 msgstr ""
 
-#: src/clip_page.py:413
+#: src/clip_page.py:433
 msgid "No clips found"
 msgstr ""
 
-#: src/clip_page.py:414
+#: src/clip_page.py:434
 msgid "This channel has no clips available"
 msgstr ""
 
-#: src/clip_page.py:460 src/discover/category_page.py:264
-#: src/discover/discover_page.py:223 src/vod_page.py:396
+#: src/clip_page.py:470 src/discover/category_page.py:285
+#: src/discover/category_page.py:295 src/discover/discover_page.py:259
+#: src/vod_page.py:406
 msgid "Show more…"
 msgstr ""
 
-#: src/clip_page.py:527
+#: src/clip_page.py:525
 msgid "Time range"
 msgstr ""
 
@@ -717,7 +718,7 @@ msgid "Are you sure you want to unfollow {}?"
 msgstr ""
 
 #: src/dialogs.py:64 src/dialogs.py:81 src/dialogs.py:101
-#: src/preferences.py:292 src/preferences.py:322 src/window.py:658
+#: src/preferences.py:292 src/preferences.py:322 src/window.py:659
 msgid "Cancel"
 msgstr ""
 
@@ -726,7 +727,7 @@ msgid "Unfollow"
 msgstr ""
 
 #: src/dialogs.py:78 src/dialogs.py:82 src/discover/channel_widgets.py:60
-#: src/window.py:712
+#: src/window.py:713
 msgid "Follow"
 msgstr ""
 
@@ -734,7 +735,7 @@ msgstr ""
 msgid "Enter the streamer username (separate multiple with commas):"
 msgstr ""
 
-#: src/dialogs.py:98 src/window.py:716
+#: src/dialogs.py:98 src/window.py:717
 msgid "Quick Play"
 msgstr ""
 
@@ -746,44 +747,45 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
-#: src/discover/category_page.py:50
+#: src/discover/category_page.py:55
 msgid "Refresh streams"
 msgstr ""
 
-#: src/discover/category_page.py:117 src/discover/discover_page.py:144
-#: src/discover/discover_page.py:329
+#: src/discover/category_page.py:132 src/discover/discover_page.py:148
+#: src/discover/discover_page.py:349
 msgid "Twitch API is not configured"
 msgstr ""
 
-#: src/discover/category_page.py:118
+#: src/discover/category_page.py:133
 msgid "Add your Twitch credentials to browse live streams."
 msgstr ""
 
-#: src/discover/category_page.py:140
+#: src/discover/category_page.py:157
 msgid "Loading streams…"
 msgstr ""
 
-#: src/discover/category_page.py:176
+#: src/discover/category_page.py:193
 msgid "No live streams"
 msgstr ""
 
-#: src/discover/category_page.py:177
+#: src/discover/category_page.py:194
 msgid "This category has no live streams right now."
 msgstr ""
 
-#: src/discover/category_page.py:222
+#: src/discover/category_page.py:245
 msgid "Could not load streams"
 msgstr ""
 
-#: src/discover/category_page.py:223
+#: src/discover/category_page.py:246
 msgid "Failed to load live streams."
 msgstr ""
 
-#: src/discover/category_page.py:229
+#: src/discover/category_page.py:252
 msgid "Could not load more streams"
 msgstr ""
 
-#: src/discover/category_page.py:280 src/discover/discover_page.py:531
+#: src/discover/category_page.py:312 src/discover/category_page.py:318
+#: src/discover/discover_page.py:551
 msgid "Loading more…"
 msgstr ""
 
@@ -791,11 +793,11 @@ msgstr ""
 msgid "Following"
 msgstr ""
 
-#: src/discover/channel_widgets.py:116 src/preferences.py:366 src/window.py:560
+#: src/discover/channel_widgets.py:116 src/preferences.py:366 src/window.py:561
 msgid "Could not reach the Twitch API"
 msgstr ""
 
-#: src/discover/channel_widgets.py:120 src/window.py:571
+#: src/discover/channel_widgets.py:120 src/window.py:572
 #, python-brace-format
 msgid "'{}' is invalid"
 msgstr ""
@@ -805,7 +807,7 @@ msgstr ""
 msgid "Followed {}"
 msgstr ""
 
-#: src/discover/channel_widgets.py:128 src/window.py:576
+#: src/discover/channel_widgets.py:128 src/window.py:577
 #, python-brace-format
 msgid "Already following {}"
 msgstr ""
@@ -827,108 +829,108 @@ msgstr ""
 msgid "Show VODs"
 msgstr ""
 
-#: src/discover/channel_widgets.py:161 src/streamer_list.py:350
+#: src/discover/channel_widgets.py:161 src/streamer_list.py:353
 msgid "Open in browser"
 msgstr ""
 
-#: src/discover/channel_widgets.py:172 src/streamer_list.py:359
+#: src/discover/channel_widgets.py:172 src/streamer_list.py:362
 msgid "More"
 msgstr ""
 
-#: src/discover/channel_widgets.py:184 src/streamer_list.py:293
-#: src/streamer_list.py:320
+#: src/discover/channel_widgets.py:184 src/streamer_list.py:296
+#: src/streamer_list.py:323
 msgid "Play stream"
 msgstr ""
 
-#: src/discover/channel_widgets.py:201 src/discover/channel_widgets.py:274
-#: src/discover/channel_widgets.py:357 src/streamer_list.py:460
+#: src/discover/channel_widgets.py:201 src/discover/channel_widgets.py:275
+#: src/discover/channel_widgets.py:359 src/streamer_list.py:463
 msgid "No category"
 msgstr ""
 
-#: src/discover/channel_widgets.py:277 src/discover/channel_widgets.py:360
-#: src/streamer_list.py:568
+#: src/discover/channel_widgets.py:278 src/discover/channel_widgets.py:362
+#: src/streamer_list.py:572
 #, python-brace-format
 msgid "{} — {} viewers"
 msgstr ""
 
-#: src/discover/discover_page.py:83 src/window.py:717 src/window.ui:39
+#: src/discover/discover_page.py:86 src/window.py:718 src/window.ui:39
 msgid "Discover"
 msgstr ""
 
-#: src/discover/discover_page.py:94
+#: src/discover/discover_page.py:97
 msgid "Search Twitch channels"
 msgstr ""
 
-#: src/discover/discover_page.py:145
+#: src/discover/discover_page.py:149
 msgid "Add your Twitch credentials to browse categories."
 msgstr ""
 
-#: src/discover/discover_page.py:155 src/discover/discover_page.py:306
+#: src/discover/discover_page.py:159 src/discover/discover_page.py:326
 msgid "Loading top categories…"
 msgstr ""
 
-#: src/discover/discover_page.py:184
+#: src/discover/discover_page.py:188
 msgid "Could not load categories"
 msgstr ""
 
-#: src/discover/discover_page.py:185
+#: src/discover/discover_page.py:189
 msgid "Failed to load categories."
 msgstr ""
 
-#: src/discover/discover_page.py:250
+#: src/discover/discover_page.py:271 src/discover/discover_page.py:278
 msgid "Top Categories"
 msgstr ""
 
-#: src/discover/discover_page.py:255
+#: src/discover/discover_page.py:272
 msgid "No categories found"
 msgstr ""
 
-#: src/discover/discover_page.py:330
+#: src/discover/discover_page.py:350
 msgid "Add your Twitch credentials to search channels."
 msgstr ""
 
-#: src/discover/discover_page.py:394
+#: src/discover/discover_page.py:414
 msgid "Searching channels…"
 msgstr ""
 
-#: src/discover/discover_page.py:453
+#: src/discover/discover_page.py:473
 msgid "Could not load more results"
 msgstr ""
 
-#: src/discover/discover_page.py:457
+#: src/discover/discover_page.py:477
 msgid "Search failed"
 msgstr ""
 
-#: src/discover/discover_page.py:458
+#: src/discover/discover_page.py:478
 msgid "Failed to search channels."
 msgstr ""
 
-#: src/discover/discover_page.py:534
+#: src/discover/discover_page.py:554
 msgid "Show more results"
 msgstr ""
 
-#: src/discover/discover_page.py:594
+#: src/discover/discover_page.py:614
 msgid "Channels"
 msgstr ""
 
-#: src/discover/discover_page.py:596
+#: src/discover/discover_page.py:616
 msgid "Try a different search"
 msgstr ""
 
-#: src/discover/discover_page.py:598
+#: src/discover/discover_page.py:618
 msgid "Try a different search or language"
 msgstr ""
 
-#: src/discover/discover_page.py:602
+#: src/discover/discover_page.py:622
 msgid "No channels found"
 msgstr ""
 
-#: src/discover/discover_page.py:612 src/streamer_list.py:122
+#: src/discover/discover_page.py:632 src/streamer_list.py:125
 msgid "Online"
 msgstr ""
 
-#: src/discover/discover_page.py:613 src/streamer_list.py:136
-#: src/streamer_list.py:570
+#: src/discover/discover_page.py:633 src/streamer_list.py:139
+#: src/streamer_list.py:574
 msgid "Offline"
 msgstr ""
 
@@ -1282,32 +1284,32 @@ msgstr ""
 msgid "Error saving file: {}"
 msgstr ""
 
-#: src/preferences.py:318 src/preferences.ui:206 src/window.py:654
+#: src/preferences.py:318 src/preferences.ui:206 src/window.py:655
 msgid "Import Backup"
 msgstr ""
 
-#: src/preferences.py:321 src/window.py:657
+#: src/preferences.py:321 src/window.py:658
 msgid "Import"
 msgstr ""
 
-#: src/preferences.py:333 src/window.py:669
+#: src/preferences.py:333 src/window.py:670
 msgid "Error importing file"
 msgstr ""
 
-#: src/preferences.py:342 src/window.py:678
+#: src/preferences.py:342 src/window.py:679
 #, python-brace-format
 msgid "Error importing file: {}"
 msgstr ""
 
-#: src/preferences.py:346 src/window.py:681
+#: src/preferences.py:346 src/window.py:682
 msgid "Invalid backup file"
 msgstr ""
 
-#: src/preferences.py:352 src/window.py:684
+#: src/preferences.py:352 src/window.py:685
 msgid "Backup restored"
 msgstr ""
 
-#: src/preferences.py:361 src/window.py:688
+#: src/preferences.py:361 src/window.py:689
 msgid "No streamer names found in file"
 msgstr ""
 
@@ -1330,7 +1332,7 @@ msgstr ""
 msgid "All streamers already followed"
 msgstr ""
 
-#: src/preferences.ui:7 src/window.py:706
+#: src/preferences.ui:7 src/window.py:707
 msgid "Preferences"
 msgstr ""
 
@@ -1539,31 +1541,31 @@ msgstr ""
 msgid "Red tint for messages from the broadcaster"
 msgstr ""
 
-#: src/streamer_list.py:118
+#: src/streamer_list.py:121
 msgid "Pinned"
 msgstr ""
 
-#: src/streamer_list.py:233 src/streamer_list.py:244 src/streamer_list.py:459
-#: src/window.py:843
+#: src/streamer_list.py:236 src/streamer_list.py:247 src/streamer_list.py:462
+#: src/window.py:844
 msgid "N/A"
 msgstr ""
 
-#: src/streamer_list.py:234 src/window.py:841
+#: src/streamer_list.py:237 src/window.py:842
 msgid "Unknown"
 msgstr ""
 
-#: src/streamer_list.py:235
+#: src/streamer_list.py:238
 #, python-brace-format
 msgid ""
 "{}\n"
 "{} viewers"
 msgstr ""
 
-#: src/streamer_list.py:238 src/streamer_list.py:503
+#: src/streamer_list.py:241 src/streamer_list.py:506
 msgid "No title"
 msgstr ""
 
-#: src/streamer_list.py:245
+#: src/streamer_list.py:248
 #, python-brace-format
 msgid ""
 "Title: {}\n"
@@ -1618,32 +1620,32 @@ msgstr ""
 msgid "Oxide"
 msgstr ""
 
-#: src/vod_page.py:58
+#: src/vod_page.py:60
 #, python-brace-format
 msgid "{}'s VODs"
 msgstr ""
 
-#: src/vod_page.py:160
+#: src/vod_page.py:184
 msgid "Loading VODs…"
 msgstr ""
 
-#: src/vod_page.py:183 src/vod_page.py:214 src/vod_page.py:220
+#: src/vod_page.py:209 src/vod_page.py:240 src/vod_page.py:246
 msgid "Error Loading VODs"
 msgstr ""
 
-#: src/vod_page.py:259
+#: src/vod_page.py:285
 msgid "Play VOD"
 msgstr ""
 
-#: src/vod_page.py:265
+#: src/vod_page.py:291
 msgid "Open VOD in browser"
 msgstr ""
 
-#: src/vod_page.py:349
+#: src/vod_page.py:369
 msgid "No VODs found"
 msgstr ""
 
-#: src/vod_page.py:350
+#: src/vod_page.py:370
 msgid "This channel has no recent VODs available"
 msgstr ""
 
@@ -1655,100 +1657,100 @@ msgstr ""
 msgid "Refresh VODs"
 msgstr ""
 
-#: src/window.py:274
+#: src/window.py:275
 #, python-brace-format
 msgid "Media player set to {}"
 msgstr ""
 
-#: src/window.py:357
+#: src/window.py:358
 msgid "API not available"
 msgstr ""
 
-#: src/window.py:386
+#: src/window.py:387
 msgid "Stream data refreshed"
 msgstr ""
 
-#: src/window.py:403
+#: src/window.py:404
 msgid "Connection Error"
 msgstr ""
 
-#: src/window.py:405
+#: src/window.py:406
 msgid "Could not fetch streamer data. Please check your internet connection."
 msgstr ""
 
-#: src/window.py:413
+#: src/window.py:414
 msgid "Authentication Error"
 msgstr ""
 
-#: src/window.py:415
+#: src/window.py:416
 msgid ""
 "API authentication failed (HTTP 401). Check your Twitch Client ID and Client "
 "Secret in credentials.py."
 msgstr ""
 
-#: src/window.py:421
+#: src/window.py:422
 msgid "API Rate Limit"
 msgstr ""
 
-#: src/window.py:423
+#: src/window.py:424
 msgid ""
 "API rate limit reached. Please wait a few minutes before refreshing again."
 msgstr ""
 
-#: src/window.py:429 src/window.py:436
+#: src/window.py:430 src/window.py:437
 msgid "API Error"
 msgstr ""
 
-#: src/window.py:430
+#: src/window.py:431
 #, python-brace-format
 msgid "HTTP error {} occurred while fetching streamer data."
 msgstr ""
 
-#: src/window.py:437
+#: src/window.py:438
 #, python-brace-format
 msgid "Failed to fetch streamer data: {}"
 msgstr ""
 
-#: src/window.py:566
+#: src/window.py:567
 #, python-brace-format
 msgid "Added {}"
 msgstr ""
 
-#: src/window.py:568
+#: src/window.py:569
 #, python-brace-format
 msgid "Added {} streamers"
 msgstr ""
 
-#: src/window.py:573
+#: src/window.py:574
 #, python-brace-format
 msgid "{} invalid names"
 msgstr ""
 
-#: src/window.py:578
+#: src/window.py:579
 msgid "Already following"
 msgstr ""
 
-#: src/window.py:705
+#: src/window.py:706
 msgid "Application"
 msgstr ""
 
-#: src/window.py:707
+#: src/window.py:708
 msgid "Show Shortcuts"
 msgstr ""
 
-#: src/window.py:708
+#: src/window.py:709
 msgid "Quit"
 msgstr ""
 
-#: src/window.py:711
+#: src/window.py:712
 msgid "Stream Management"
 msgstr ""
 
-#: src/window.py:714
+#: src/window.py:715
 msgid "Search Streamers"
 msgstr ""
 
-#: src/window.py:719 src/window.py:724 src/window.py:726
+#: src/window.py:720 src/window.py:725 src/window.py:727
 msgid "Refresh Streams"
 msgstr ""
 
@@ -1760,34 +1762,34 @@ msgstr ""
 msgid "Search streamers and categories"
 msgstr ""
 
-#: src/window.ui:117
+#: src/window.ui:119
 msgid "No streamers found"
 msgstr ""
 
-#: src/window.ui:129
+#: src/window.ui:131
 msgid "Welcome to Streamline"
 msgstr ""
 
-#: src/window.ui:133
+#: src/window.ui:135
 msgid "Follow Twitch channels to see who's live"
 msgstr ""
 
-#: src/window.ui:145
+#: src/window.ui:147
 msgid "Discover streams"
 msgstr ""
 
-#: src/window.ui:158
+#: src/window.ui:160
 msgid "Restore from backup"
 msgstr ""
 
-#: src/window.ui:181
+#: src/window.ui:183
 msgid "_Preferences"
 msgstr ""
 
-#: src/window.ui:188
+#: src/window.ui:190
 msgid "_Keyboard Shortcuts"
 msgstr ""
 
-#: src/window.ui:192
+#: src/window.ui:194
 msgid "_About Streamline"
 msgstr ""

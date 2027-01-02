@@ -23,7 +23,11 @@ from __future__ import annotations
 
 import logging
 
-from gi.repository import GLib, Gtk
+import gi
+
+gi.require_version("Gsk", "4.0")
+gi.require_version("Gtk", "4.0")
+from gi.repository import GLib, Graphene, Gsk, Gtk
 
 from .config import THUMBNAIL_DISPLAY_HEIGHT, THUMBNAIL_FALLBACK_ICON_SIZE
 from .image_cache import image_cache
@@ -98,13 +102,52 @@ def replace_box_child(container: Gtk.Box, child: Gtk.Widget) -> None:
     container.append(child)
 
 
-def build_thumbnail_image(path) -> Gtk.Picture:
-    """A cover-fitted picture for a cached thumbnail file."""
-    picture = Gtk.Picture.new_for_paintable(image_cache.load_texture(path))
-    picture.set_content_fit(Gtk.ContentFit.COVER)
-    picture.set_hexpand(True)
-    picture.set_vexpand(True)
-    return picture
+class ResponsiveTexture(Gtk.Widget):
+    """Draw a texture cover-fitted without imposing its natural width."""
+
+    __gtype_name__ = "StreamlineResponsiveTexture"
+
+    def __init__(self, texture):
+        super().__init__()
+        self._texture = texture
+        self._source_width = max(1, texture.get_width())
+        self._source_height = max(1, texture.get_height())
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+
+    def do_measure(self, orientation, for_size):
+        return 0, 0, -1, -1
+
+    def do_snapshot(self, snapshot):
+        width = self.get_width()
+        height = self.get_height()
+        if width <= 0 or height <= 0:
+            return
+        rect = Graphene.Rect().init(0, 0, width, height)
+        snapshot.push_clip(rect)
+        target_ratio = width / height
+        source_ratio = self._source_width / self._source_height
+        if source_ratio > target_ratio:
+            draw_height = height
+            draw_width = height * source_ratio
+        else:
+            draw_width = width
+            draw_height = width / source_ratio
+        bounds = Graphene.Rect().init(
+            (width - draw_width) / 2,
+            (height - draw_height) / 2,
+            draw_width,
+            draw_height,
+        )
+        snapshot.append_scaled_texture(
+            self._texture, Gsk.ScalingFilter.TRILINEAR, bounds
+        )
+        snapshot.pop()
+
+
+def build_thumbnail_image(path) -> ResponsiveTexture:
+    """A cover-fitted, width-flexible image for a cached thumbnail file."""
+    return ResponsiveTexture(image_cache.load_texture(path))
 
 
 def configure_thumbnail_area(

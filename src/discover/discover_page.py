@@ -24,9 +24,14 @@ from __future__ import annotations
 import gettext
 import logging
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gtk, Pango
 
+from ..card_grid import ResponsiveCardGrid, build_show_more_footer
 from ..config import (
+    CARD_GRID_MARGIN,
+    CARD_GRID_MAX_WIDTH,
+    CATEGORY_GRID_MAX_COLUMNS,
+    CATEGORY_GRID_MIN_WIDTH,
     CATEGORY_ART_FALLBACK_ICON_SIZE,
     CATEGORY_ART_FETCH_HEIGHT,
     CATEGORY_ART_FETCH_WIDTH,
@@ -38,11 +43,11 @@ from ..config import (
 )
 from ..tasks import run_in_background
 from ..thumbnails import build_async_thumbnail
+from ..widgets import build_group_header
 from .channel_widgets import make_channel_row
 from .page_base import (
     DiscoverBasePage,
     error_message,
-    escape_markup,
     loading_page,
     message_page,
     section_group,
@@ -62,8 +67,9 @@ class DiscoverPage(DiscoverBasePage):
         self._games_loading = False
         self._games_gen = 0
         self._games_shown_count = 0
-        self._games_list_box: Gtk.ListBox | None = None
-        self._games_show_more_row: Adw.ActionRow | None = None
+        self._games_grid: ResponsiveCardGrid | None = None
+        self._games_container: Gtk.Box | None = None
+        self._games_show_more_row: Gtk.Widget | None = None
 
         self._search_text = ""
         self._search_generation = 0
@@ -108,7 +114,8 @@ class DiscoverPage(DiscoverBasePage):
         self._search_generation += 1
         self._search_inflight_key = None
         self._games = None
-        self._games_list_box = None
+        self._games_grid = None
+        self._games_container = None
         self._games_show_more_row = None
         self._search_channels = []
         self._search_online_group = None
@@ -188,14 +195,21 @@ class DiscoverPage(DiscoverBasePage):
                 )
             )
 
-    def _make_game_row(self, game: dict) -> Adw.ActionRow:
-        row = Adw.ActionRow()
-        row.set_title(escape_markup(game["name"]))
-        row.set_title_lines(1)
-        row.add_css_class("action-row")
-        row.set_activatable(True)
+    def _make_category_tile(self, game: dict) -> Gtk.Button:
+        tile = Gtk.Button()
+        tile.add_css_class("card")
+        tile.add_css_class("discover-category-tile")
+        tile.set_hexpand(True)
+        tile.set_halign(Gtk.Align.FILL)
+        tile.set_valign(Gtk.Align.START)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        content.set_margin_start(10)
+        content.set_margin_end(10)
+        content.set_margin_top(8)
+        content.set_margin_bottom(8)
         if self._show_discover_images:
-            row.add_prefix(
+            content.append(
                 build_async_thumbnail(
                     game.get("box_art_url", ""),
                     width=CATEGORY_ART_WIDTH,
@@ -208,73 +222,90 @@ class DiscoverPage(DiscoverBasePage):
                     fetch_height=CATEGORY_ART_FETCH_HEIGHT,
                 )
             )
-        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-        row.connect(
-            "activated",
-            lambda _row, gid=game["id"], gname=game["name"]: (
+        label = Gtk.Label(
+            label=game["name"],
+            xalign=0,
+            max_width_chars=24,
+            hexpand=True,
+            ellipsize=Pango.EllipsizeMode.END,
+            lines=1,
+        )
+        content.append(label)
+        content.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        tile.set_child(content)
+        tile.set_tooltip_text(game["name"])
+        tile.connect(
+            "clicked",
+            lambda _button, gid=game["id"], gname=game["name"]: (
                 self.parent.show_category_page(gid, gname)
                 if self.parent is not None
                 else None
             ),
         )
-        return row
-
-    def _make_games_show_more_row(self) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=_("Show more…"))
-        row.set_title_lines(1)
-        row.add_css_class("action-row")
-        row.set_activatable(True)
-        row.add_prefix(Gtk.Image.new_from_icon_name("go-down-symbolic"))
-        row.connect("activated", lambda _row: self._show_more_games())
-        return row
+        return tile
 
     def _update_games_show_more(self) -> None:
         if self._games_show_more_row is not None:
             self._clear_focus()
             parent = self._games_show_more_row.get_parent()
-            if isinstance(parent, Gtk.ListBox):
+            if parent is not None:
                 parent.remove(self._games_show_more_row)
             self._games_show_more_row = None
         games = self._games or []
         if (
-            self._games_list_box is None
+            self._games_grid is None
+            or self._games_container is None
             or self._games_shown_count >= len(games)
         ):
             return
-        row = self._make_games_show_more_row()
-        self._games_show_more_row = row
-        self._games_list_box.append(row)
+        footer = build_show_more_footer(
+            _("Show more…"), self._show_more_games
+        )
+        self._games_show_more_row = footer
+        self._games_container.append(footer)
 
     def _render_categories(self) -> None:
-        page = Adw.PreferencesPage()
-        group, list_box = section_group(_("Top Categories"))
-        self._games_list_box = list_box
+        self._games_grid = None
+        self._games_container = None
         self._games_show_more_row = None
         games = self._games or []
         if not games:
+            page = Adw.PreferencesPage()
+            group, list_box = section_group(_("Top Categories"))
             list_box.append(Adw.ActionRow(title=_("No categories found")))
-        else:
-            for game in games[: self._games_shown_count]:
-                list_box.append(self._make_game_row(game))
-            self._update_games_show_more()
-        page.add(group)
-        self._set_content(page)
+            page.add(group)
+            self._set_content(page)
+            return
+
+        container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        header, _label = build_group_header(_("Top Categories"))
+        header.add_css_class("grid-header")
+        container.append(header)
+        grid = ResponsiveCardGrid(
+            min_width=CATEGORY_GRID_MIN_WIDTH,
+            max_columns=CATEGORY_GRID_MAX_COLUMNS,
+        )
+        self._games_grid = grid
+        self._games_container = container
+        for game in games[: self._games_shown_count]:
+            grid.append_card(self._make_category_tile(game))
+        container.append(grid)
+        clamp = Adw.Clamp()
+        clamp.set_maximum_size(CARD_GRID_MAX_WIDTH + 2 * CARD_GRID_MARGIN)
+        clamp.set_hexpand(True)
+        clamp.set_child(container)
+        self._set_content(clamp)
+        self._update_games_show_more()
 
     def _show_more_games(self) -> None:
         games = self._games or []
-        if self._games_shown_count >= len(games) or self._games_list_box is None:
+        if self._games_shown_count >= len(games) or self._games_grid is None:
             return
         scroll_value = self._scroll_value()
-        if self._games_show_more_row is not None:
-            self._clear_focus()
-            parent = self._games_show_more_row.get_parent()
-            if isinstance(parent, Gtk.ListBox):
-                parent.remove(self._games_show_more_row)
-            self._games_show_more_row = None
         start = self._games_shown_count
         end = min(start + DISCOVER_PAGE_SIZE, len(games))
         for game in games[start:end]:
-            self._games_list_box.append(self._make_game_row(game))
+            self._games_grid.append_card(self._make_category_tile(game))
         self._games_shown_count = end
         self._update_games_show_more()
         self._restore_scroll_soon(scroll_value)

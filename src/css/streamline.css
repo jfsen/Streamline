@@ -69,6 +69,10 @@ list.boxed-list.streamer-list > row.just-went-online.highlight-fading {
     padding: 0 12px;
 }
 
+.streamer-group-header.grid-header {
+    padding: 0 24px;
+}
+
 .streamer-group-header-label {
     font-size: smaller;
     font-weight: 700;
@@ -184,6 +188,40 @@ list.streamer-list:not(.boxed-list) > row:hover > .card {
 .card.show-more-card:hover {
     background-color: alpha(@accent_bg_color, 0.1);
     border-color: alpha(@accent_bg_color, 0.3);
+}
+
+/* ── Responsive card grids ── */
+.card-grid > .card {
+    border-radius: 10px;
+    background-color: @card_bg_color;
+    box-shadow:
+        0 1px 2px alpha(black, 0.07),
+        0 2px 6px alpha(black, 0.05);
+    transition:
+        box-shadow 200ms ease,
+        background-color 200ms ease;
+}
+
+.card-grid > .card:hover {
+    box-shadow:
+        0 2px 4px alpha(black, 0.1),
+        0 3px 10px alpha(black, 0.07);
+    background-color: mix(@card_bg_color, @accent_bg_color, 0.03);
+}
+
+.card-grid > .card.just-went-online {
+    background-color: alpha(@success_bg_color, 0.18);
+    transition: background-color 2s ease-out;
+}
+
+.card-grid > .card.just-went-online.highlight-fading {
+    background-color: @card_bg_color;
+}
+
+button.discover-category-tile {
+    padding: 0;
+    border-radius: 10px;
+    color: @card_fg_color;
 }
 
 /* ── Button hover effects ── */

@@ -35,13 +35,18 @@ from pathlib import Path
 
 from gi.repository import Adw, GLib, Gtk, Pango
 
+from .card_grid import ResponsiveCardGrid
 from .config import (
     AVATAR_FETCH_SIZE,
     CARD_AVATAR_SIZE,
+    CARD_GRID_MARGIN,
+    CARD_GRID_MAX_WIDTH,
     PILL_FADE_MS,
     PILL_SHOW_MS,
     ROW_AVATAR_SIZE,
     ROW_HIGHLIGHT_MS,
+    ROW_LIST_MARGIN,
+    ROW_LIST_MAX_WIDTH,
     STREAM_THUMBNAIL_CROSSFADE_MS,
     STREAM_THUMBNAIL_FETCH_HEIGHT,
     STREAM_THUMBNAIL_FETCH_WIDTH,
@@ -71,7 +76,7 @@ class _RowEntry:
     """Bookkeeping for one streamer row in the online/offline lists."""
 
     streamer: str
-    role: str  # "online-card", "online-row", "offline"
+    role: str  # "online-card", "online-row", "offline", "offline-card"
     widget: Gtk.Widget  # inner content (Adw.ActionRow or card Box)
     list_child: Gtk.ListBoxRow  # direct child of the ListBox (row or wrapper)
     signature: tuple
@@ -91,6 +96,17 @@ class _ThumbnailBatch:
     results: list = field(default_factory=list)  # list of (stack, path)
 
 
+@dataclass
+class _SectionWidgets:
+    """Widgets making up one streamer section in rows and grid modes."""
+
+    rows_box: Gtk.Box
+    clamp: Adw.Clamp
+    grid_box: Gtk.Box | None
+    grid_clamp: Adw.Clamp | None
+    header: Gtk.Widget
+
+
 class StreamerRowManager:
     """Manages the online and offline streamer ListBox widgets."""
 
@@ -99,6 +115,9 @@ class StreamerRowManager:
         self.pinned_list = window.pinned_list
         self.online_list = window.online_list
         self.offline_list = window.offline_list
+        self.pinned_grid = ResponsiveCardGrid()
+        self.online_grid = ResponsiveCardGrid()
+        self.offline_grid = ResponsiveCardGrid()
         self._entries: dict[str, _RowEntry] = {}
         self._all_online: list[str] = []
         self._all_offline: list[str] = []
@@ -114,12 +133,9 @@ class StreamerRowManager:
     # ── Headers / CSS ────────────────────────────────────────
 
     def _build_headers(self) -> None:
-        self._pinned_header_box, self._pinned_header_label = (
-            build_group_header(_("Pinned"))
-        )
-        self.window.pinned_group.add(self._pinned_header_box)
-
-        self._header_box, self._header_label = build_group_header(_("Online"))
+        pinned_header, _pinned_label = build_group_header(_("Pinned"))
+        online_header, _online_label = build_group_header(_("Online"))
+        offline_header, _offline_label = build_group_header(_("Offline"))
 
         self._pill_box = Gtk.Box(spacing=0)
         self._pill_box.add_css_class("online-pill")
@@ -129,13 +145,79 @@ class StreamerRowManager:
         self._pill_plus.add_css_class("pill-plus")
         self._pill_minus = Gtk.Label()
         self._pill_minus.add_css_class("pill-minus")
-        self._header_box.append(self._pill_box)
-        self.window.online_group.add(self._header_box)
+        online_header.append(self._pill_box)
 
-        self._offline_header_box, self._offline_header_label = (
-            build_group_header(_("Offline"))
+        self._pinned_section = self._build_section(
+            self.window.pinned_group,
+            pinned_header,
+            self.pinned_list,
+            self.pinned_grid,
         )
-        self.window.offline_group.add(self._offline_header_box)
+        self._online_section = self._build_section(
+            self.window.online_group,
+            online_header,
+            self.online_list,
+            self.online_grid,
+        )
+        self._offline_section = self._build_section(
+            self.window.offline_group,
+            offline_header,
+            self.offline_list,
+            self.offline_grid,
+        )
+
+    def _build_section(self, group, header, list_box, grid):
+        rows_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        rows_box.append(header)
+        rows_box.append(list_box)
+
+        clamp = Adw.Clamp()
+        clamp.set_maximum_size(ROW_LIST_MAX_WIDTH)
+        clamp.set_margin_start(ROW_LIST_MARGIN)
+        clamp.set_margin_end(ROW_LIST_MARGIN)
+        clamp.set_hexpand(True)
+        clamp.set_child(rows_box)
+        group.add(clamp)
+
+        grid_box = None
+        grid_clamp = None
+        if grid is not None:
+            grid_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            grid_box.append(grid)
+            grid_clamp = Adw.Clamp()
+            grid_clamp.set_maximum_size(
+                CARD_GRID_MAX_WIDTH + 2 * CARD_GRID_MARGIN
+            )
+            grid_clamp.set_hexpand(True)
+            grid_clamp.set_child(grid_box)
+            grid_clamp.set_visible(False)
+            group.add(grid_clamp)
+
+        return _SectionWidgets(
+            rows_box=rows_box,
+            clamp=clamp,
+            grid_box=grid_box,
+            grid_clamp=grid_clamp,
+            header=header,
+        )
+
+    @staticmethod
+    def _set_section_mode(section: _SectionWidgets, grid_mode: bool) -> None:
+        """Move the header and switch a section between rows and cards."""
+        if section.grid_box is None or section.grid_clamp is None:
+            return
+        target = section.grid_box if grid_mode else section.rows_box
+        if section.header.get_parent() is not target:
+            parent = section.header.get_parent()
+            if parent is not None:
+                parent.remove(section.header)
+            target.prepend(section.header)
+        if grid_mode:
+            section.header.add_css_class("grid-header")
+        else:
+            section.header.remove_css_class("grid-header")
+        section.clamp.set_visible(not grid_mode)
+        section.grid_clamp.set_visible(grid_mode)
 
     @staticmethod
     def _ensure_css(display) -> None:
@@ -197,11 +279,9 @@ class StreamerRowManager:
             )
         return (role, display_name, show_avatars, info_key)
 
-    def _role_for(self, streamer: str, info: dict, *, pinned: bool = False) -> str:
+    def _role_for(self, streamer: str, info: dict) -> str:
         if not info:
-            if pinned and self.window.show_stream_thumbnails:
-                return "offline-card"
-            return "offline"
+            return "offline-card" if self.window.show_stream_thumbnails else "offline"
         return "online-card" if self.window.show_stream_thumbnails else "online-row"
 
     def _make_entry(self, streamer: str, info: dict, role: str) -> _RowEntry:
@@ -360,12 +440,12 @@ class StreamerRowManager:
         menu_button.set_popover(build_menu_popover(self.window, streamer))
         return menu_button
 
-    # ── Compact pinned cards ─────────────────────────────────
+    # ── Compact offline cards ────────────────────────────────
 
     def _build_compact_card(
         self, streamer: str, role: str, signature: tuple
     ) -> _RowEntry:
-        """Offline pinned entry: a compact action row in a floating card."""
+        """Offline entry: a compact action row in a floating card."""
         card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         card.add_css_class("card")
         card.add_css_class("compact-stream-card")
@@ -507,7 +587,7 @@ class StreamerRowManager:
                 xalign=0,
                 wrap=True,
                 wrap_mode=Pango.WrapMode.WORD,
-                max_width_chars=40,
+                max_width_chars=28,
                 ellipsize=Pango.EllipsizeMode.END,
                 lines=2,
             )
@@ -558,6 +638,7 @@ class StreamerRowManager:
         name_label = Gtk.Label(
             label=self._name_text(streamer, display_name),
             xalign=0,
+            max_width_chars=24,
             ellipsize=Pango.EllipsizeMode.END,
             lines=1,
         )
@@ -574,6 +655,7 @@ class StreamerRowManager:
             xalign=0,
             wrap=True,
             wrap_mode=Pango.WrapMode.WORD,
+            max_width_chars=28,
         )
         meta_label.add_css_class("dim-label")
         meta_label.add_css_class("caption")
@@ -723,10 +805,10 @@ class StreamerRowManager:
         ]
 
         has_results = bool(pinned_entries or online_entries or offline_entries)
+        show_empty = bool(self._filter_query) and not has_results
         self.window.pinned_group.set_visible(bool(pinned_entries))
-        self.window.search_empty_group.set_visible(
-            bool(self._filter_query) and not has_results
-        )
+        self.window.search_empty_group.set_visible(show_empty)
+        self.window.search_empty_clamp.set_visible(show_empty)
         if self._filter_query:
             self.window.online_group.set_visible(bool(online_entries))
             self.window.offline_group.set_visible(bool(offline_entries))
@@ -747,10 +829,7 @@ class StreamerRowManager:
         }:
             self._all_offline.append(username)
             self._all_offline.sort(key=str.lower)
-        pinned = any(
-            s.lower() == lower for s in self.window.pinned_streamers
-        )
-        role = self._role_for(username, {}, pinned=pinned)
+        role = self._role_for(username, {})
         entry = self._make_entry(username, {}, role)
         self._entries[username] = entry
         self._apply_filter()
@@ -761,9 +840,6 @@ class StreamerRowManager:
         entry = self._entries.pop(username, None)
         if entry is None:
             return
-        parent = entry.list_child.get_parent()
-        if isinstance(parent, Gtk.ListBox):
-            parent.remove(entry.list_child)
         lower = username.lower()
         self._all_online = [s for s in self._all_online if s.lower() != lower]
         self._all_offline = [
@@ -804,24 +880,22 @@ class StreamerRowManager:
             self.online_list.add_css_class("boxed-list")
             self.pinned_list.add_css_class("boxed-list")
 
-        scrolled = self.online_list.get_ancestor(Gtk.ScrolledWindow)
+        anchor = self.online_grid if show_thumbnails else self.online_list
+        scrolled = anchor.get_ancestor(Gtk.ScrolledWindow)
         scroll_value = (
             scrolled.get_vadjustment().get_value() if scrolled is not None else 0.0
         )
 
         self._current_batch = _ThumbnailBatch()
-        pinned_lower = {s.lower() for s in self.window.pinned_streamers}
 
         new_entries: dict[str, _RowEntry] = {}
         for streamer in online:
             info = streamer_info.get(streamer, {})
-            pinned = streamer.lower() in pinned_lower
-            role = self._role_for(streamer, info, pinned=pinned)
+            role = self._role_for(streamer, info)
             new_entries[streamer] = self._reuse_or_create(streamer, info, role)
 
         for streamer in offline:
-            pinned = streamer.lower() in pinned_lower
-            role = self._role_for(streamer, {}, pinned=pinned)
+            role = self._role_for(streamer, {})
             new_entries[streamer] = self._reuse_or_create(
                 streamer, {}, role
             )
@@ -865,23 +939,65 @@ class StreamerRowManager:
         while child := list_box.get_first_child():
             list_box.remove(child)
 
+    @classmethod
+    def _clear_container(cls, container) -> None:
+        if isinstance(container, ResponsiveCardGrid):
+            container.clear()
+        else:
+            cls._clear_list(container)
+
+    @staticmethod
+    def _append_list_entry(list_box: Gtk.ListBox, entry: _RowEntry) -> None:
+        wrapper = entry.list_child
+        if wrapper is not entry.widget:
+            parent = entry.widget.get_parent()
+            if parent is not wrapper:
+                if parent is not None:
+                    entry.widget.unparent()
+                wrapper.set_child(entry.widget)
+        list_box.append(wrapper)
+
+    @staticmethod
+    def _append_grid_entry(grid: ResponsiveCardGrid, entry: _RowEntry) -> None:
+        grid.append_card(entry.widget)
+
     def _sync_lists(
         self,
         pinned_entries: list[_RowEntry],
         online_entries: list[_RowEntry],
         offline_entries: list[_RowEntry],
     ) -> None:
-        # Detach every list before re-appending.  Reused rows may move
+        grid_mode = bool(self.window.show_stream_thumbnails)
+        self._set_section_mode(self._pinned_section, grid_mode)
+        self._set_section_mode(self._online_section, grid_mode)
+        self._set_section_mode(self._offline_section, grid_mode)
+        # Detach every container before re-appending.  Reused rows may move
         # between sections (e.g. Online -> Pinned); appending while still
         # parented corrupts Gtk.ListBox's child bookkeeping.
-        for list_box in (self.pinned_list, self.online_list, self.offline_list):
-            self._clear_list(list_box)
+        for container in (
+            self.pinned_list,
+            self.online_list,
+            self.offline_list,
+            self.pinned_grid,
+            self.online_grid,
+            self.offline_grid,
+        ):
+            self._clear_container(container)
         for entry in pinned_entries:
-            self.pinned_list.append(entry.list_child)
+            if grid_mode:
+                self._append_grid_entry(self.pinned_grid, entry)
+            else:
+                self._append_list_entry(self.pinned_list, entry)
         for entry in online_entries:
-            self.online_list.append(entry.list_child)
+            if grid_mode:
+                self._append_grid_entry(self.online_grid, entry)
+            else:
+                self._append_list_entry(self.online_list, entry)
         for entry in offline_entries:
-            self.offline_list.append(entry.list_child)
+            if grid_mode:
+                self._append_grid_entry(self.offline_grid, entry)
+            else:
+                self._append_list_entry(self.offline_list, entry)
 
     @staticmethod
     def _restore_scroll(scrolled: Gtk.ScrolledWindow, value: float) -> bool:

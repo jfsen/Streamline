@@ -32,6 +32,19 @@ MIN_HEIGHT = 400
 DEFAULT_WIDTH = 360
 DEFAULT_HEIGHT = 700
 SEARCH_MAX_WIDTH = 520
+ROW_LIST_MAX_WIDTH = 600  # max width of action-row lists
+ROW_LIST_MARGIN = 8  # additional side margin around action-row lists
+
+# ── Card grids ──────────────────────────────────────────────
+# Responsive thumbnail grids shrink to one column at narrow widths.
+
+CARD_GRID_MIN_WIDTH = 240  # px; minimum width of a card in a grid
+CATEGORY_GRID_MIN_WIDTH = 200  # px; category tiles are more compact
+CARD_GRID_MAX_COLUMNS = 3
+CATEGORY_GRID_MAX_COLUMNS = 4
+CARD_GRID_SPACING = 16
+CARD_GRID_MARGIN = 24  # px; side padding around card grids
+CARD_GRID_MAX_WIDTH = 1080  # px; grids stop growing and centre beyond this
 
 # ── Player and playback ─────────────────────────────────────
 # Media player backends, stream quality presets and probe timeout.
@@ -86,14 +99,14 @@ STREAM_THUMBNAIL_CROSSFADE_MS = 400
 # ── VODs ───────────────────────────────────────────────────
 
 VOD_FETCH_LIMIT = 100  # Helix maximum per VOD request
-VOD_PAGE_SIZE = 10  # rows shown per batch
+VOD_PAGE_SIZE = 12  # rows shown per batch
 VOD_CACHE_TTL_SECONDS = 3600  # 1 hour
 VOD_REFRESH_COOLDOWN_SECONDS = 60
 
 # ── Clips ───────────────────────────────────────────────────
 
 CLIP_FETCH_LIMIT = 100  # Helix maximum per clips request
-CLIP_PAGE_SIZE = 10  # rows shown per batch
+CLIP_PAGE_SIZE = 12  # rows shown per batch
 CLIP_CACHE_TTL_SECONDS = 3600  # 1 hour
 CLIP_REFRESH_COOLDOWN_SECONDS = 60
 CLIP_TIME_FILTERS = (
@@ -107,7 +120,7 @@ CLIP_TIME_FILTERS = (
 # ── Discover ───────────────────────────────────────────────
 
 DISCOVER_FETCH_LIMIT = 100  # Helix maximum per API page request
-DISCOVER_PAGE_SIZE = 20  # results revealed per "Show more" step
+DISCOVER_PAGE_SIZE = 24  # results revealed per "Show more" step
 DISCOVER_SEARCH_CACHE_ENTRIES = 32  # distinct search pages kept in memory
 DISCOVER_TOP_GAMES_TTL_SECONDS = 1200  # top categories change slowly
 DISCOVER_CATEGORY_STREAMS_TTL_SECONDS = 300  # first page reuse

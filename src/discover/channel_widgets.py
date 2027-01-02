@@ -265,6 +265,7 @@ def build_stream_card(page, stream: dict) -> Gtk.Box:
     name_label = Gtk.Label(
         label=stream.get("name") or login,
         xalign=0,
+        max_width_chars=24,
         ellipsize=Pango.EllipsizeMode.END,
         lines=1,
     )
@@ -278,6 +279,7 @@ def build_stream_card(page, stream: dict) -> Gtk.Box:
         xalign=0,
         wrap=True,
         wrap_mode=Pango.WrapMode.WORD,
+        max_width_chars=28,
     )
     meta_label.add_css_class("dim-label")
     meta_label.add_css_class("caption")
@@ -290,7 +292,7 @@ def build_stream_card(page, stream: dict) -> Gtk.Box:
             xalign=0,
             wrap=True,
             wrap_mode=Pango.WrapMode.WORD,
-            max_width_chars=40,
+            max_width_chars=28,
             ellipsize=Pango.EllipsizeMode.END,
             lines=2,
         )

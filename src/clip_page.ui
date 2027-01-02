@@ -51,11 +51,15 @@
                 <property name="vexpand">true</property>
                 <property name="hexpand">true</property>
                 <child>
-                  <object class="AdwPreferencesPage">
+                  <object class="GtkBox" id="content_box">
+                    <property name="orientation">vertical</property>
+                    <property name="hexpand">true</property>
                     <child>
-                      <object class="AdwPreferencesGroup">
+                      <object class="AdwClamp" id="list_clamp">
+                        <property name="hexpand">true</property>
                         <child>
                           <object class="GtkListBox" id="list_box">
+                            <property name="hexpand">true</property>
                             <style>
                               <class name="boxed-list"/>
                             </style>
